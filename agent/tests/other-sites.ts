@@ -231,7 +231,7 @@ async function run(name: string, s: Site, browser: Browser): Promise<{ agent: Ru
   await link.waitForLoadState(); await link.waitForTimeout(200);
   check(s.proof[1].test(await link.evaluate(() => document.body.innerText)), `${name}: the source link opens a page that shows the answer (${new URL(link.url()).pathname})`);
   await page.waitForFunction(() => document.querySelector("#support-agent")); if (!(await page.locator("#support-agent .panel").isVisible())) await page.getByRole("button", { name: "Ask a question" }).click();
-  await say("Do you sell helicopters?"); check(/I don't know/.test((await last.textContent())!) && await last.locator(".chips a").count(), `${name}: "I don't know" with a contact`);
+  await say("Do you sell helicopters?"); check(/I don't know/.test((await last.textContent())!) && await last.locator(".main, .rows a").count(), `${name}: "I don't know" with a contact`);
   check(!errors.length, `${name}: no browser errors ${errors.slice(0, 2)}`);
   const phone = await (await browser.newContext({ viewport: { width: 320, height: 640 }, isMobile: true, hasTouch: true })).newPage(); await phone.goto(origin);
   await phone.getByRole("button", { name: "Ask a question" }).tap(); await phone.getByRole("button", { name: s.config.suggestions[0] }).tap(); await phone.waitForTimeout(600);

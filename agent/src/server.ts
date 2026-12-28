@@ -2,7 +2,9 @@
 import { spawn } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
+import { createHash } from "node:crypto";
 import { resolve } from "node:path";
+import { brotliCompressSync, gzipSync } from "node:zlib";
 import { AiChain, PLATFORMS, teamFromEnv, type Model, type Team } from "./ai.ts";
 import { Budget } from "./budget.ts";
 import { ConfigError, loadConfig, type Config } from "./config.ts";
@@ -54,7 +56,7 @@ export async function start(config: Config | null, models: Model[] | Team, optio
     setup.openSaved();
   }
 
-  const files: Record<string, { body: Buffer; type: string; headers: Record<string, string> }> = {
+  const files: Record<string, StaticFile> = {
     "/widget.js": { body: readFileSync(new URL("../widget/widget.js", import.meta.url)), type: "text/javascript", headers: { "cache-control": "public, max-age=300", "access-control-allow-origin": "*", "cross-origin-resource-policy": "cross-origin" } },
   };
   if (setup) {
@@ -103,7 +105,7 @@ export async function start(config: Config | null, models: Model[] | Team, optio
     res.setHeader("vary", "Origin");
 
     const file = files[path];
-    if (file && method === "GET") { res.writeHead(200, { "content-type": `${file.type}; charset=utf-8`, ...file.headers }); return void res.end(file.body); }
+    if (file && method === "GET") return sendFile(req, res, file);
     if (path === "/" && setup && method === "GET") { res.writeHead(302, { location: "/setup" }); return void res.end(); }
     if (path === "/health" && method === "GET") {
       // Enough for a monitor to raise an alarm. The reasons go to the server log, because they can name hosts and users.
@@ -124,7 +126,7 @@ export async function start(config: Config | null, models: Model[] | Team, optio
       if (!site) return send(res, 403, { error: "This website has not been added to the agent." });
       if (path === "/api/config" && method === "GET") {
         const c = site.config;
-        return send(res, 200, { siteName: c.siteName, about: c.about, accent: c.accent, suggestions: c.suggestions, questions: site.knowledge.ownQuestions(), maxCharacters: c.limits.maxCharacters, contact: c.contact });
+        return sendPacked(req, res, { siteName: c.siteName, about: c.about, accent: c.accent, suggestions: c.suggestions, questions: site.knowledge.ownQuestions(), maxCharacters: c.limits.maxCharacters, contact: c.contact });
       }
       if (path === "/api/chat" && method === "OPTIONS") {
         res.writeHead(204, { "access-control-allow-methods": "POST", "access-control-allow-headers": "content-type", "access-control-max-age": "600" });
@@ -168,6 +170,27 @@ function send(res: ServerResponse, status: number, data: unknown) {
   if (res.headersSent) return;
   res.writeHead(status, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" });
   res.end(JSON.stringify(data));
+}
+
+interface StaticFile { body: Buffer; type: string; headers: Record<string, string>; packed?: { br: Buffer; gzip: Buffer; tag: string } }
+const accepts = (req: IncomingMessage, how: string) => new RegExp(`\\b${how}\\b(?!\\s*;\\s*q=0(?:\\.0*)?(?:,|$))`).test(String(req.headers["accept-encoding"] ?? ""));
+
+/** Files are compressed once, at the first request. A browser that still has this version gets a short "not changed". */
+function sendFile(req: IncomingMessage, res: ServerResponse, file: StaticFile) {
+  file.packed ??= { br: brotliCompressSync(file.body), gzip: gzipSync(file.body, { level: 9 }), tag: createHash("sha256").update(file.body).digest("base64url").slice(0, 16) };
+  const { br, gzip, tag } = file.packed, how = accepts(req, "br") ? "br" : accepts(req, "gzip") ? "gzip" : "";
+  // Each form of the file needs a tag of its own.
+  const etag = `"${tag}${how && `-${how}`}"`, headers = { ...file.headers, etag, vary: "Origin, Accept-Encoding" };
+  if (req.headers["if-none-match"] === etag) { res.writeHead(304, headers); return void res.end(); }
+  res.writeHead(200, { "content-type": `${file.type}; charset=utf-8`, ...headers, ...(how && { "content-encoding": how }) });
+  res.end(how === "br" ? br : how === "gzip" ? gzip : file.body);
+}
+
+/** The settings hold up to 300 questions, which shrink to about a third. */
+function sendPacked(req: IncomingMessage, res: ServerResponse, data: unknown) {
+  if (!accepts(req, "gzip")) return send(res, 200, data);
+  res.writeHead(200, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "content-encoding": "gzip", vary: "Origin, Accept-Encoding" });
+  res.end(gzipSync(JSON.stringify(data)));
 }
 
 function openInBrowser(url: string) {

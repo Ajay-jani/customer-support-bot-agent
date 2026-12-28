@@ -2,7 +2,7 @@
 // Needs the shop built first (cd ../demo-site && npm run build). Starts and stops everything itself.
 import { spawn } from "node:child_process";
 import { createServer } from "node:http";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { chromium, type Page } from "@playwright/test";
 import { loadConfig } from "../src/config.ts";
 import { start } from "../src/server.ts";
@@ -11,6 +11,10 @@ import { serveHotel } from "./static-server.ts";
 const shots = process.env.SHOTS;
 const base = { ...loadConfig(new URL("../examples/lampwright-sqlite.json", import.meta.url).pathname), siteUrl: "http://localhost:3300" };
 const hotel = loadConfig(new URL("../examples/hotel-website.json", import.meta.url).pathname);
+if (!existsSync(new URL("../../demo-site/.next", import.meta.url))) {
+  console.error("This test needs the lamp shop in demo-site/, which is not in the repository. Put it next to agent/ and build it first: npm install && npm run build. The other tests work without it.");
+  process.exit(1);
+}
 const shop = spawn("npx", ["next", "start", "-p", "3300"], { cwd: new URL("../../demo-site", import.meta.url).pathname, stdio: "ignore", detached: true });
 const site = await serveHotel(5100);
 const strict = createServer((_q, res) => res.writeHead(200, { "content-type": "text/html", "content-security-policy": "default-src 'none'; script-src http://localhost:4000; connect-src http://localhost:4000" }).end("<h1>Strict</h1><script src='http://localhost:4000/widget.js' defer></script>")).listen(5300);
@@ -107,7 +111,7 @@ try {
   check(await m.evaluate(() => innerWidth === 320 && document.documentElement.scrollWidth === 320), "phone 320 px: the site does not scroll sideways");
   await m.getByRole("button", { name: "Ask a question" }).tap(); await m.getByRole("button", { name: "What's your cheapest lamp?" }).tap(); await last(m).getByText("Kulfi Night Light: ₹1,450").waitFor();
   const box = (await m.locator("#support-agent .panel").boundingBox())!; check(box.x === 0 && box.width === 320 && Math.round(box.height) === 640, "phone: chat fills the screen");
-  const small = await m.locator("#support-agent").evaluate((h) => [...h.shadowRoot!.querySelectorAll<HTMLElement>(".panel button, .chips a, .panel textarea")].filter((e) => e.offsetParent && (e.offsetHeight < 44 || e.offsetWidth < 44)).length);
+  const small = await m.locator("#support-agent").evaluate((h) => [...h.shadowRoot!.querySelectorAll<HTMLElement>(".panel button, .rows a, .main, .panel textarea")].filter((e) => e.offsetParent && (e.offsetHeight < 44 || e.offsetWidth < 44)).length);
   check(await m.locator("#support-agent .grip:visible, #support-agent .size:visible").count() === 0, "phone: no size controls, the chat fills the screen already");
   check(small === 0, "phone: every control is at least 44 px"); check(await m.locator("#support-agent #q").evaluate((e) => parseFloat(getComputedStyle(e).fontSize)) >= 16, "phone: text size does not trigger zoom");
   check(await m.evaluate(() => document.querySelector("#support-agent")!.shadowRoot!.activeElement?.id !== "q"), "phone: choosing a question does not open the keyboard over the answer");

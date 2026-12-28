@@ -33,6 +33,7 @@ export async function loadWebsite(source: Extract<Source, { type: "website" }>, 
     queue.push(u.href);
   };
   add(start.href, start.href);
+  const first = queue[0]; // as it is visited: without "#..." and "utm_..."
   for (const u of await sitemap(start.origin, rules.sitemaps)) add(u, start.href);
 
   const docs: Doc[] = [];
@@ -53,11 +54,15 @@ export async function loadWebsite(source: Extract<Source, { type: "website" }>, 
     // A redirect can end on a login page, whatever the first address was.
     if (page.noindex || page.login || isPrivatePath(new URL(res.url).pathname)) return;
     const address = page.canonical && URL.canParse(page.canonical, res.url) && new URL(page.canonical, res.url).origin === start.origin ? new URL(page.canonical, res.url).href : res.url;
-    if (done.has(address)) return;
+    // The bottom of the page is the same everywhere, so it is taken from the first page only.
+    const footer = url === first ? page.footer : [];
+    if (done.has(address)) {
+      // Another address of the first page ("/home") was quicker. What only the first page gives still belongs to it.
+      docs.find((d) => d.url === address)?.sections.push(...footer);
+      return;
+    }
     done.add(address);
     const single = page.products.length === 1 ? page.products[0] : null;
-    // The bottom of the page is the same everywhere, so it is taken from the first page only.
-    const footer = url === start.href ? page.footer : [];
     const sections = [...(single ? [{ heading: "", text: single.text }] : []), ...(page.description ? [{ heading: "", text: page.description }] : []), ...page.sections, ...footer].filter((s) => s.text);
     if (page.sections.reduce((n, s) => n + s.text.length, 0) < 40 || page.drawn) thin++;
     else if (page.waiting) waiting++;
@@ -128,30 +133,35 @@ async function sitemap(origin: string, listed: string[]): Promise<string[]> {
   return urls;
 }
 
-/** The rules for all robots, or for this one by name. The longest matching rule wins, as in Google's reading of the standard. */
+/** The rules for this robot by name, or else the ones for all robots: a group with its name replaces the general one. The longest matching rule wins, as in Google's reading of the standard. */
 async function robots(origin: string): Promise<{ allowed: (path: string) => boolean; sitemaps: string[] }> {
   let text = "";
   try { const r = await get(`${origin}/robots.txt`); if (r.status === 200 && !/html/.test(r.type)) text = r.body; } catch { /* none */ }
   const me = USER_AGENT.split("/")[0];
-  const rules: { allow: boolean; re: RegExp; length: number }[] = [];
+  type Rule = { allow: boolean; re: RegExp; length: number };
+  const general: Rule[] = [], own: Rule[] = [];
   const sitemaps: string[] = [];
-  let applies = false, inAgents = false;
+  let forAll = false, forMe = false, named = false, inAgents = false;
   for (const line of text.split(/\r?\n/)) {
     const [, key, value] = line.replace(/#.*/, "").match(/^\s*([\w-]+)\s*:\s*(.*?)\s*$/) ?? [];
     if (!key) continue;
     if (/^sitemap$/i.test(key)) { if (URL.canParse(value) && new URL(value).origin === origin) sitemaps.push(value); continue; }
     if (/^user-agent$/i.test(key)) {
-      if (!inAgents) applies = false;
+      if (!inAgents) forAll = forMe = false;
       inAgents = true;
-      if (value === "*" || value.toLowerCase() === me) applies = true;
+      if (value === "*") forAll = true;
+      if (value.toLowerCase().split("/")[0] === me) forMe = named = true;
     } else {
       inAgents = false;
-      if (applies && value && /^(dis)?allow$/i.test(key)) {
+      if ((forAll || forMe) && value && /^(dis)?allow$/i.test(key)) {
         const pattern = value.replace(/[.+?^{}()|[\]\\]/g, "\\$&").replace(/\*+/g, ".*").replace(/\$(?!$)/g, "\\$");
-        rules.push({ allow: /^allow$/i.test(key), re: new RegExp("^" + pattern), length: value.length });
+        const rule = { allow: /^allow$/i.test(key), re: new RegExp("^" + pattern), length: value.length };
+        if (forAll) general.push(rule);
+        if (forMe) own.push(rule);
       }
     }
   }
+  const rules = named ? own : general;
   const allowed = (path: string) => {
     const hit = rules.filter((r) => r.re.test(path)).sort((a, b) => b.length - a.length || Number(b.allow) - Number(a.allow))[0];
     return hit?.allow ?? true;

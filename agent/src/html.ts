@@ -6,7 +6,7 @@ import { parsePrice, plain } from "./text.ts";
 
 export interface Section { heading: string; anchor?: string; text: string; /** The heading above this one: "Paris" for the "Timings" of that branch. */ under?: string }
 /** "data": from the part of the page written for search engines. */
-type ParsedSection = Section & { data?: true; level?: number };
+type ParsedSection = Section & { data?: true; level?: number; /** The business or branch these facts are about. */ place?: string };
 export interface Page {
   title: string;
   description: string;
@@ -64,9 +64,13 @@ function read(html: string, hasMain: boolean): Page {
   // One entry per open tag, so that a closing tag undoes exactly what its opening tag did.
   const stack: { name: string; skipped: boolean; main: boolean; heading: boolean; foot: boolean; menu: boolean; tab: boolean; panel: boolean }[] = [];
   const used = () => skip === 0 && (inMain > 0 || foot > 0);
+  /** The button there opens the menu of the site. It is not the heading of the text that follows. */
+  const inPageHeader = () => stack.some((o) => o.name === "header") && !stack.some((o) => o.name === "section" || o.name === "article");
 
   const flush = () => {
-    const lines = tidy(body.replace(/[\u0002\u0003]/g, " | ").replace(/\u0001/g, "\n")).split("\n"), text = lines.filter((l) => !WAITING.test(l)).join("\n");
+    // Bold text still has its marks here: "Loading..." may be bold, and an empty <strong> is not a line.
+    const bare = (l: string) => l.replace(MARKS, "").trim();
+    const lines = tidy(body.replace(/[\u0002\u0003]/g, " | ").replace(/\u0001/g, "\n")).split("\n").filter(bare), text = lines.filter((l) => !WAITING.test(bare(l))).join("\n");
     if (text.length < lines.join("\n").length) page.waiting = true;
     if (folded && !text && heading.trim().endsWith("?")) page.unopened.push(tidy(heading).replace(/\n/g, " "));
     const section = { heading: tidy(heading).replace(/\n/g, " "), anchor: headingAnchor, level };
@@ -91,7 +95,7 @@ function read(html: string, hasMain: boolean): Page {
       const skipped = (SKIP.has(name) && !("shadowrootmode" in attrs)) || /(display:\s*none|visibility:\s*hidden)/i.test(attrs.style ?? "");
       const isFoot = !foot && skip === 0 && (hasMain ? inMain === 0 : true) && (name === "footer" ? !stack.some((o) => o.name === "article" || o.name === "section") : attrs.role === "contentinfo" || (hasMain && /(^|\s)(site-|page-|main-)?footer(\s|$)/i.test(`${attrs.id ?? ""} ${attrs.class ?? ""}`)));
       // An accordion's button is the question; the panel after it is the answer.
-      const isHeading = used() && !headingTag && (HEADING.test(name) || attrs.role === "heading" || (name === "button" && "aria-expanded" in attrs && attrs.role !== "tab"));
+      const isHeading = used() && !headingTag && (HEADING.test(name) || attrs.role === "heading" || (name === "button" && "aria-expanded" in attrs && attrs.role !== "tab" && !inPageHeader()));
       if (stack.length > MAX_DEPTH) throw new TooDeep();
       // The names of pages in the footer are a menu. A link to a map or a telephone number is a fact.
       const isMenu = foot > 0 && name === "a" && !/^(tel:|mailto:|https?:\/\/[^/]*(google|goo\.gl|maps|osm))/i.test(attrs.href ?? "");
@@ -182,15 +186,22 @@ function read(html: string, hasMain: boolean): Page {
   // Real pages nest a few dozen levels. Past the limit, keep what was read so far.
   try { parser.write(html); parser.end(); } catch (e) { if (!(e instanceof TooDeep)) throw e; }
   flush();
-  page.sections = withoutTwins(joinSteps(placeUnder(page.sections)));
+  page.sections = withoutTwins(joinSteps(placeUnder(nameBranches(page.sections))));
   page.title = tidy(page.title);
   const answered = new Set(page.sections.map((s) => plain(s.heading)));
   page.unopened = page.unopened.filter((q) => !answered.has(plain(q))); // the answer may be in the data for search engines
   const length = lengthOf(page.sections);
-  page.drawn = EMPTY_APP.test(html) || (length < 40 && /<script\b[^>]*\bsrc=/i.test(html));
+  // A full page can also hold an empty box for a small extra, such as a calculator.
+  page.drawn = (EMPTY_APP.test(html) && length < 200) || (length < 40 && /<script\b[^>]*\bsrc=/i.test(html));
   // A shop with a small login box in a corner is still a public page.
   page.login = password && length < 600;
   return page;
+}
+
+/** Several branches on one page: each address says whose it is. With only one, the name adds nothing. */
+function nameBranches(sections: ParsedSection[]): ParsedSection[] {
+  const several = new Set(sections.map((s) => s.place).filter(Boolean)).size > 1;
+  return sections.map(({ place, ...s }) => (several && place ? { ...s, heading: `${place}: address and opening hours` } : s));
 }
 
 /** Gives every section the heading it belongs to, and drops the headings that have no text of their own. */
@@ -260,7 +271,7 @@ function readJsonLd(raw: string, page: Page) {
     }
     if (node.address || node.openingHours || node.openingHoursSpecification) {
       const text = tidy(businessFacts(node));
-      if (text) page.sections.push({ heading: "Address and opening hours", text, data: true });
+      if (text) page.sections.push({ heading: "Address and opening hours", text, data: true, ...(typeof node.name === "string" && { place: tidy(node.name).replace(/\n/g, " ") }) });
     }
     if (type.includes("Product") && typeof node.name === "string") {
       const offers = [node.offers].flat().flatMap((o) => (o?.offers ? [o.offers].flat() : [o ?? {}]));

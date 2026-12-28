@@ -14,93 +14,113 @@
   const query = search.includes("site=") ? search : "";
 
   const STYLE = `
-  :host{all:initial!important;--accent:#1f4b43;--on-accent:#fff;--ink:#17211f;--soft:#5a6764;--line:#dde2e0;--panel:#fff;--quiet:#f2f4f3;--edge:#8d9996;color-scheme:light!important;
-    font:400 16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif!important;color:var(--ink)!important}
-  @media(prefers-color-scheme:dark){:host([data-theme=auto]){--ink:#eef2f1;--soft:#a9b5b2;--line:#34403d;--panel:#171e1c;--quiet:#232c2a;--edge:#71807c;color-scheme:dark!important}}
+  :host{all:initial!important;--accent:#1f4b43;--on-accent:#fff;--ink:#1b1c1b;--soft:#5f6462;--line:#e6e7e5;--panel:#fff;--quiet:#f5f5f3;--tint:#eef0ee;--edge:#8b908e;--round:14px;color-scheme:light!important;
+    font:400 15.5px/1.55 var(--font,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif)!important;color:var(--ink)!important}
+  @media(prefers-color-scheme:dark){:host([data-theme=auto]){--ink:#f0f1f0;--soft:#a7adaa;--line:#333836;--panel:#181b1a;--quiet:#222624;--tint:#2a2f2d;--edge:#747b78;color-scheme:dark!important}}
+  /* A little of the site's own colour in the visitor's messages. Older browsers keep the greys above. */
+  @supports(color:color-mix(in oklab,red,blue)){.panel{--tint:color-mix(in oklab,var(--accent) 18%,var(--panel));--ring:color-mix(in oklab,var(--accent) 30%,transparent)}}
   *{box-sizing:border-box;margin:0}
   button,textarea{font:inherit;color:inherit}
   button{cursor:pointer;-webkit-tap-highlight-color:transparent}
   :focus-visible{outline:2px solid var(--ink);outline-offset:2px}
   [hidden]{display:none!important}
-  svg{width:20px;height:20px;flex:none}
-  .open{position:fixed;right:max(20px,env(safe-area-inset-right));bottom:max(20px,env(safe-area-inset-bottom));z-index:2147483000;display:flex;align-items:center;gap:10px;
-    min-height:52px;padding:0 20px 0 16px;border:0;border-radius:26px;background:var(--accent);color:var(--on-accent);font-weight:600;box-shadow:0 1px 2px #0003,0 8px 24px #0000002e;transition:transform .16s ease-out}
-  .open:hover{transform:translateY(-2px)}
+  svg{width:18px;height:18px;flex:none}
+  .open{position:fixed;right:max(20px,env(safe-area-inset-right));bottom:max(20px,env(safe-area-inset-bottom));z-index:2147483000;display:flex;align-items:center;gap:9px;
+    min-height:50px;padding:0 20px 0 16px;border:0;border-radius:25px;background:var(--accent);color:var(--on-accent);font-weight:600;box-shadow:0 1px 2px #0000001f,0 6px 20px #00000026;transition:transform .2s cubic-bezier(.2,.8,.2,1),box-shadow .2s}
+  .open:hover{transform:translateY(-2px);box-shadow:0 2px 4px #0000001f,0 10px 28px #0000002e}
+  .open:active{transform:scale(.97)}
   .panel{position:fixed;right:20px;bottom:20px;z-index:2147483001;width:min(var(--w,430px),calc(100vw - 40px));height:min(var(--h,700px),calc(100dvh - 40px));display:flex;flex-direction:column;
-    background:var(--panel);border-radius:22px;overflow:hidden;box-shadow:0 0 0 1px #00000014,0 20px 60px #00000033;transform-origin:100% 100%}
-  header{display:flex;align-items:center;gap:4px;padding:12px 10px 8px 20px}
+    background:var(--panel);border-radius:20px;overflow:hidden;box-shadow:0 0 0 1px #0000000f,0 4px 12px #0000000d,0 24px 64px -8px #00000038;transform-origin:100% 100%}
+  header{position:relative;z-index:1;display:flex;align-items:center;gap:2px;padding:14px 12px 10px 20px}
+  /* Messages fade out under the title instead of being cut off by it. */
+  header::after{content:"";position:absolute;left:0;right:12px;top:100%;height:16px;background:linear-gradient(var(--panel),transparent);pointer-events:none}
   header div{flex:1;min-width:0}
-  h2{font-size:16px;line-height:1.3;font-weight:650}
-  header p{font-size:14px;line-height:1.35;color:var(--soft)}
-  .x{width:44px;height:44px;flex:none;border:0;border-radius:50%;background:transparent;color:var(--soft);display:grid;place-items:center}
+  h2{font-size:15.5px;line-height:1.35;font-weight:650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  header p{font-size:13px;line-height:1.4;color:var(--soft)}
+  .x{width:36px;height:36px;flex:none;border:0;border-radius:10px;background:transparent;color:var(--soft);display:grid;place-items:center;transition:background-color .15s,color .15s}
   .x:hover{background:var(--quiet);color:var(--ink)}
+  .x:active{background:var(--line)}
   /* The edges a visitor can drag. The chat stands in the bottom right corner, so it grows up and to the left. */
-  .grip{position:absolute;z-index:1;border:0;padding:0;background:none;touch-action:none}
+  .grip{position:absolute;z-index:2;border:0;padding:0;background:none;touch-action:none}
   .grip.w{left:0;top:26px;bottom:26px;width:8px;cursor:ew-resize}
   .grip.n{top:0;left:26px;right:26px;height:8px;cursor:ns-resize}
-  .grip.nw{left:0;top:0;width:26px;height:26px;cursor:nwse-resize;border-radius:22px 0 8px}
-  .grip.nw::after{content:"";position:absolute;left:6px;top:6px;width:13px;height:13px;border:solid var(--edge);border-width:2px 0 0 2px;border-radius:14px 0 0}
-  .grip.w:hover,.grip.n:hover,.sizing .grip.w,.sizing .grip.n{background:var(--line)}
-  .grip.nw:hover::after,.sizing .grip.nw::after{border-color:var(--ink)}
+  .grip.nw{left:0;top:0;width:20px;height:20px;cursor:nwse-resize;border-radius:20px 0 8px}
+  /* The mark shows only when the pointer or the keyboard is there, so it never stands in the title. */
+  .grip::after{content:"";position:absolute;background:var(--edge);border-radius:2px;opacity:0;transition:opacity .15s}
+  .grip.w::after{left:3px;top:calc(50% - 20px);width:3px;height:40px}
+  .grip.n::after{top:3px;left:calc(50% - 20px);height:3px;width:40px}
+  .grip.nw::after{left:5px;top:5px;width:12px;height:12px;background:none;border:solid var(--edge);border-width:2px 0 0 2px;border-radius:13px 0 0}
+  .grip:hover::after,.grip:focus-visible::after,.sizing .grip::after{opacity:1}
   @media(pointer:coarse){.grip.w{width:16px}.grip.n{height:14px}.grip.nw{width:44px;height:44px}}
   .sizing{user-select:none;-webkit-user-select:none}
   .full{inset:0;width:100%;height:var(--vh,100dvh);top:var(--vt,0);bottom:auto;border-radius:0}
   .full .grip{display:none}
-  /* Long lines are tiring to read, so on the full screen the conversation stays a column in the middle. */
-  .full .log{padding-inline:max(20px,calc(50% - 380px))}
-  .full form{padding-inline:max(12px,calc(50% - 396px))}
-  .full .hints{left:max(12px,calc(50% - 396px));right:max(12px,calc(50% - 396px))}
-  .log{flex:1;overflow-y:auto;overscroll-behavior:contain;padding:12px 20px 24px;display:flex;flex-direction:column;gap:18px}
+  /* Long lines are tiring to read, so in a wide chat, dragged or full screen, the conversation stays a column in the middle. */
+  .log{flex:1;overflow-y:auto;overscroll-behavior:contain;padding:16px max(20px,calc(50% - 340px)) 20px;display:flex;flex-direction:column;gap:20px;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+  .log:hover{scrollbar-color:var(--edge) transparent}
   .log:focus-visible{outline-offset:-3px}
   .hello{margin-top:auto;display:grid;gap:8px}
-  h3{font-size:27px;line-height:1.15;font-weight:600;letter-spacing:-.02em;text-wrap:balance}
+  h3{font-size:25px;line-height:1.2;font-weight:650;letter-spacing:-.02em;text-wrap:balance}
   .hello p{color:var(--soft);text-wrap:pretty}
-  .hello .chips{margin-top:14px;display:grid;gap:0}
-  .hello .chips>*{border:0;border-top:1px solid var(--line);border-radius:0;padding:10px 2px;width:100%;justify-content:space-between;gap:12px;font-size:16px}
-  .hello .chips>*:hover{background:linear-gradient(90deg,var(--quiet),transparent)}
+  .hello .rows{margin-top:14px}
   .msg{white-space:pre-line;overflow-wrap:anywhere}
-  .me{align-self:flex-end;max-width:85%;background:var(--quiet);padding:10px 16px;border-radius:20px 20px 6px 20px}
+  .me{align-self:flex-end;max-width:85%;background:var(--tint);padding:9px 15px;border-radius:18px 18px 5px 18px}
   .bot{align-self:stretch}
-  .how{display:block;font-size:14px;color:var(--soft);margin-bottom:4px}
-  .src{margin-top:12px;padding:0;list-style:none;display:flex;flex-wrap:wrap;gap:8px;font-size:14px;white-space:normal}
-  .src li{max-width:100%}
-  .src a{display:flex;align-items:center;gap:7px;min-height:36px;padding:5px 13px 5px 10px;border-radius:18px;background:var(--quiet);color:inherit;text-decoration:none;line-height:1.3}
-  .src a:hover{text-decoration:underline;text-underline-offset:3px}
-  .src svg{width:15px;height:15px;color:var(--soft)}
-  .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px;white-space:normal}
-  .chips>*{min-height:44px;display:inline-flex;align-items:center;padding:6px 16px;border:1px solid var(--line);border-radius:22px;background:transparent;color:inherit;text-align:left;text-decoration:none;font-size:15px;line-height:1.3}
-  .chips>*:hover{border-color:var(--edge)}
-  .chips .main{background:var(--accent);border-color:var(--accent);color:var(--on-accent);font-weight:600}
-  .chips svg{width:17px;height:17px;color:var(--soft)}
+  /* One quiet card for everything that can be chosen: questions, sources, ways to reach a person. */
+  .rows{margin:12px 0 0;padding:0;list-style:none;border:1px solid var(--line);border-radius:var(--round);overflow:hidden;white-space:normal;font-size:14.5px;line-height:1.35}
+  .rows a,.rows button{width:100%;min-height:44px;display:flex;align-items:center;gap:11px;padding:9px 14px;border:0;background:none;color:inherit;text-align:left;text-decoration:none;transition:background-color .15s}
+  .rows>:not(:first-child){border-top:1px solid var(--line)}
+  .rows a:hover,.rows button:hover{background:var(--quiet)}
+  .rows :focus-visible{outline-offset:-3px;border-radius:var(--round)}
+  .rows span{flex:1;min-width:0}
+  .rows small{display:block;font-size:13px;color:var(--soft)}
+  .rows svg{width:16px;height:16px;color:var(--soft);transition:transform .2s cubic-bezier(.2,.8,.2,1)}
+  .rows .go{margin-left:auto}
+  .rows :hover>.go{transform:translateX(3px);color:var(--ink)}
+  .how{display:block;font-size:13px;color:var(--soft);margin-top:10px}
+  .how+.rows{margin-top:6px}
+  /* Offers under an answer that did not help are of no use once the conversation goes on. */
+  .bot.past .offer{display:none}
+  .main{margin-top:12px;min-height:44px;display:flex;align-items:center;justify-content:center;padding:8px 18px;border:0;border-radius:var(--round);background:var(--accent);color:var(--on-accent);font-weight:600;font-size:15px;text-decoration:none;transition:filter .15s,transform .12s}
+  .main:hover{filter:brightness(.95)}
+  .main:active{transform:scale(.985)}
+  .main+.rows{margin-top:8px}
+  /* A button as wide as the whole column looks like a banner. */
+  .bot>.main,.bot>.rows{max-width:440px}
   .wait{color:var(--soft)}
-  form{position:relative;padding:0 12px}
-  .box{border:1px solid var(--edge);border-radius:22px;background:var(--panel);box-shadow:0 1px 2px #0000000d,0 6px 18px #0000000f;cursor:text}
-  .box:focus-within{border-color:var(--ink);box-shadow:0 0 0 1px var(--ink),0 6px 18px #00000014}
-  textarea{display:block;width:100%;resize:none;border:0;outline:0;background:transparent;padding:14px 18px 4px;min-height:44px;max-height:170px;field-sizing:content;line-height:25px;font-size:17px;letter-spacing:-.005em;caret-color:var(--ink);scrollbar-width:thin}
+  form{position:relative;padding:4px max(12px,calc(50% - 352px)) 0}
+  .box{display:flex;flex-wrap:wrap;align-items:flex-end;border:1px solid var(--edge);border-radius:24px;background:var(--panel);cursor:text;transition:border-color .15s,box-shadow .15s}
+  .box:focus-within{border-color:var(--ink);box-shadow:0 0 0 3px var(--ring,var(--line))}
+  textarea{display:block;flex:1;min-width:0;resize:none;border:0;outline:0;background:transparent;padding:11px 6px 11px 18px;min-height:46px;max-height:170px;field-sizing:content;line-height:24px;font-size:16px;caret-color:var(--ink);scrollbar-width:thin}
   textarea:focus-visible{outline:0} /* the rounded box around it shows the focus */
   textarea::placeholder{color:var(--soft);opacity:1}
-  .tools{display:flex;align-items:center;gap:8px;padding:2px 7px 7px 18px}
-  .tip{flex:1;min-width:0;font-size:14px;color:var(--soft)}
-  .send{width:44px;height:44px;flex:none;border:0;border-radius:50%;background:var(--accent);color:var(--on-accent);display:grid;place-items:center;transition:transform .12s ease-out,background-color .12s,color .12s}
-  .send:active{transform:scale(.93)}
+  .tip{flex-basis:100%;padding:0 18px 9px;font-size:13px;color:var(--soft)}
+  .tip:empty{display:none}
+  .send{width:36px;height:36px;margin:5px;flex:none;border:0;border-radius:50%;background:var(--accent);color:var(--on-accent);display:grid;place-items:center;transition:transform .15s cubic-bezier(.2,.8,.2,1),background-color .15s,color .15s}
+  .send:active{transform:scale(.92)}
   .send[aria-disabled=true]{background:var(--quiet);color:var(--soft);cursor:default;transform:none}
-  .hints{position:absolute;left:12px;right:12px;bottom:calc(100% + 8px);padding:6px;border-radius:18px;background:var(--panel);box-shadow:0 0 0 1px var(--line),0 -6px 26px #0000001f;display:grid}
-  .hints button{display:flex;align-items:center;gap:10px;min-height:44px;padding:8px 12px;border:0;border-radius:13px;background:none;text-align:left;font-size:15.5px;line-height:1.3}
+  .hints{position:absolute;left:max(12px,calc(50% - 352px));right:max(12px,calc(50% - 352px));bottom:calc(100% + 4px);padding:5px;border-radius:16px;background:var(--panel);box-shadow:0 0 0 1px var(--line),0 -8px 28px #0000001a;display:grid}
+  .hints button{display:flex;align-items:center;gap:10px;min-height:42px;padding:8px 11px;border:0;border-radius:11px;background:none;text-align:left;font-size:14.5px;line-height:1.35}
   .hints button:hover,.hints button:focus-visible{background:var(--quiet);outline-offset:-2px}
   .hints svg{width:16px;height:16px;color:var(--soft)}
-  .note{padding:9px 20px 13px;font-size:13px;line-height:1.4;color:var(--soft);text-align:center;text-wrap:balance}
+  .note{padding:9px 16px 12px;font-size:12.5px;line-height:1.4;color:var(--soft);text-align:center;text-wrap:balance}
   .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+  /* Fingers need more room than a pointer. */
+  @media(pointer:coarse),(max-width:520px){.x{width:44px;height:44px}.send{width:44px;height:44px;margin:3px}textarea{min-height:50px;padding-block:13px}.box{border-radius:26px}.hints button{min-height:44px}}
   @media(max-width:520px){.grip,.size{display:none}.panel{inset:0;width:100%;height:var(--vh,100dvh);top:var(--vt,0);bottom:auto;border-radius:0}header{padding-top:max(12px,env(safe-area-inset-top))}.note{padding-bottom:max(12px,env(safe-area-inset-bottom))}}
   @media(max-height:480px){.note{display:none}form{padding-bottom:10px}.hello p{display:none}}
   @media(prefers-reduced-motion:no-preference){
-    /* Only what the visitor just did may move: opening the chat, or sending a question. Never the chat on a new page. */
-    .panel.opening{animation:in .2s cubic-bezier(.2,.8,.3,1)}@keyframes in{from{opacity:0;transform:translateY(14px) scale(.97)}}
-    .me.new{animation:up .18s ease-out}@keyframes up{from{opacity:0;transform:translateY(8px)}}
-    /* A finished answer is uncovered from top to bottom, so it reads as if it were being written. */
-    .fresh{mask:linear-gradient(#000 60%,#0000) 0 0/100% 300% no-repeat;animation:show .6s ease-out}@keyframes show{from{mask-position:0 100%}}
+    /* Only what the visitor just did may move: opening the chat, or sending a question. Never the chat on a new page.
+       Only opacity and transform are animated: the graphics card does those alone, so they stay smooth on a slow phone. */
+    .panel.opening{animation:in .28s cubic-bezier(.2,.9,.25,1)}@keyframes in{from{opacity:0;transform:translateY(16px) scale(.96)}}
+    .open.back{animation:back .24s cubic-bezier(.2,.9,.25,1)}@keyframes back{from{opacity:0;transform:scale(.85)}}
+    .me.new{animation:up .22s cubic-bezier(.2,.8,.2,1)}@keyframes up{from{opacity:0;transform:translateY(10px)}}
+    /* An answer arrives in reading order: the words, then what belongs to them. */
+    .fresh>*{animation:up .32s cubic-bezier(.2,.8,.2,1) backwards}.fresh>:nth-child(2){animation-delay:.07s}.fresh>:nth-child(3){animation-delay:.12s}.fresh>:nth-child(n+4){animation-delay:.17s}
+    .hints:not([hidden]){animation:up .16s ease-out}
     .wait span:first-child{background:linear-gradient(90deg,var(--soft) 35%,var(--line) 50%,var(--soft) 65%) 0 0/300% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:glow 1.6s linear infinite}@keyframes glow{from{background-position:100% 0}to{background-position:0 0}}
   }
-  @media(forced-colors:active){.panel,.open,.send,.me,.hints{border:1px solid}.box:focus-within{outline:3px solid Highlight}.wait span:first-child{color:CanvasText}}`;
+  @media(forced-colors:active){.panel,.open,.send,.me,.main,.hints{border:1px solid}.box:focus-within{outline:3px solid Highlight}.wait span:first-child{color:CanvasText}}`;
 
   // Built with DOM calls only: replies are always inserted as text, so nothing in them can run as code.
   const el = (tag, props = {}, ...children) => {
@@ -112,7 +132,7 @@
   const icon = (d) => {
     const ns = "http://www.w3.org/2000/svg";
     const svg = document.createElementNS(ns, "svg");
-    for (const [k, v] of Object.entries({ viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", "stroke-width": 2, "stroke-linecap": "round", "stroke-linejoin": "round", "aria-hidden": "true" })) svg.setAttribute(k, v);
+    for (const [k, v] of Object.entries({ viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", "stroke-width": 1.75, "stroke-linecap": "round", "stroke-linejoin": "round", "aria-hidden": "true" })) svg.setAttribute(k, v);
     const path = document.createElementNS(ns, "path");
     path.setAttribute("d", d);
     svg.append(path);
@@ -178,6 +198,9 @@
     host.dataset.theme = script.dataset.theme || "light";
     host.style.setProperty("--accent", config.accent);
     host.style.setProperty("--on-accent", onAccent(config.accent));
+    // The site's own typeface, so that the chat looks like a part of it. A page without one shows Times, which nobody chose.
+    const font = getComputedStyle(document.body).fontFamily;
+    if (font && !/^["']?(times|serif|-webkit-standard)/i.test(font)) host.style.setProperty("--font", `${font},system-ui,sans-serif`);
     const root = host.attachShadow({ mode: "open" });
     // A constructed stylesheet is allowed even on sites whose security policy blocks inline styles.
     const sheet = new CSSStyleSheet();
@@ -196,10 +219,10 @@
     const SEND = "M12 19V5M6 11l6-6 6 6", STOP = "M8 8h8v8H8Z";
     const sendButton = el("button", { className: "send", type: "submit", "aria-label": "Send" }, icon(SEND));
     const tip = el("span", { className: "tip" }), hints = el("div", { className: "hints", role: "group", "aria-label": "Matching questions", hidden: true }), status = el("span", { className: "sr", role: "status" });
-    const box = el("div", { className: "box" }, el("label", { className: "sr", htmlFor: "q" }, "Your question"), input, el("div", { className: "tools" }, tip, sendButton));
+    const box = el("div", { className: "box" }, el("label", { className: "sr", htmlFor: "q" }, "Your question"), input, sendButton, tip);
     const form = el("form", {}, hints, box, status);
     const note = el("p", { className: "note", role: "status" });
-    const NOTE = "Automated answers from this website. Please don't share personal or payment details.";
+    const NOTE = "Automated answers. Please don't share personal or payment details.";
     note.textContent = NOTE;
     const panel = el("div", { className: "panel", role: "dialog", "aria-labelledby": "t", hidden: true },
       el("header", {}, el("div", {}, el("h2", { id: "t" }, `${config.siteName} help`), el("p", {}, "Answers from this website, with links")), again, size, close), log, form, note, ...grips);
@@ -207,11 +230,19 @@
     document.body.append(host);
 
     const save = () => session.set(`support-agent-chat${query}`, JSON.stringify(transcript.slice(-30)));
-    const contactLinks = (c) => el("div", { className: "chips" },
-      c.url && safeLink(c.url) ? follow(el("a", { className: "main", href: safeLink(c.url) }, "Contact a person"), { url: c.url }) : null,
-      c.email ? el("a", { href: `mailto:${c.email}` }, c.email) : null,
-      c.whatsapp ? el("a", { href: `https://wa.me/${c.whatsapp.replace(/\D/g, "")}`, target: "_blank", rel: "noopener" }, "WhatsApp") : null,
-      c.phone ? el("a", { href: `tel:${c.phone.replace(/[^\d+]/g, "")}` }, c.phone) : null);
+    const ARROW = "M5 12h14M13 6l6 6-6 6";
+    const go = () => { const i = icon(ARROW); i.classList.add("go"); return i; };
+    const reach = (href, d, text, more = {}) => el("a", { href, ...more }, icon(d), el("span", {}, text));
+    /** The best way to reach a person as a button, the others in one list below it. */
+    function contactLinks(c) {
+      const others = [
+        c.email && reach(`mailto:${c.email}`, "M4 6h16v12H4ZM4 7l8 6 8-6", c.email),
+        c.whatsapp && reach(`https://wa.me/${c.whatsapp.replace(/\D/g, "")}`, "M21 12a8 8 0 0 1-8 8H4l2-3.2A8 8 0 1 1 21 12Z", "WhatsApp", { target: "_blank", rel: "noopener" }),
+        c.phone && reach(`tel:${c.phone.replace(/[^\d+]/g, "")}`, "M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a1 1 0 0 1-1 1A15 15 0 0 1 4 5a1 1 0 0 1 1-1Z", c.phone),
+      ].filter(Boolean);
+      return [c.url && safeLink(c.url) ? follow(el("a", { className: "main", href: safeLink(c.url) }, "Contact a person"), { url: c.url }) : null,
+        others.length ? el("div", { className: "rows" }, ...others) : null].filter(Boolean);
+    }
 
     /** Glides inside the conversation. Only for a question sent or an answer received just now. */
     const moveTo = (top) => log.scrollTo({ top, behavior: calm() ? "instant" : "smooth" });
@@ -220,18 +251,19 @@
       if (m.me) return void log.append(el("div", { className: m === latest ? "msg me new" : "msg me" }, el("span", { className: "sr" }, "You: "), m.text));
       const node = el("div", { className: "msg bot" });
       const how = { quote: "Quoted from the website", calculated: "Worked out from the listed prices" }[m.how];
+      node.append(el("div", {}, m.text));
       if (how) node.append(el("span", { className: "how" }, how));
-      node.append(el("span", {}, m.text));
       const links = (m.sources || []).filter((s) => safeLink(s.url));
-      if (links.length) node.append(el("ul", { className: "src", "aria-label": "Sources" }, ...links.map((s) => el("li", {}, sourceLink(s)))));
-      if (m.contact) node.append(contactLinks(m.contact));
-      if (m.suggestions && m.suggestions.length) node.append(chipsFor(m.suggestions));
+      if (links.length) node.append(el("ul", { className: "src rows", "aria-label": "Sources" }, ...links.map((s) => el("li", {}, sourceLink(s)))));
+      if (m.contact) node.append(...contactLinks(m.contact));
+      if (m.suggestions && m.suggestions.length) node.append(questions(m.suggestions, m.kind === "unknown" ? "rows offer" : "rows"));
       if (m.retry) {
-        const retry = el("button", { type: "button" }, "Try again");
+        const retry = el("button", { className: "main", type: "button" }, "Try again");
         retry.onclick = () => { transcript = transcript.filter((x) => x !== m); node.remove(); (touch ? log : input).focus(); ask(m.retry, true); };
-        node.append(el("div", { className: "chips" }, retry));
+        node.append(retry);
       }
       log.append(node);
+      log.querySelectorAll(".bot:not(.past)").forEach((n) => n !== node && n.classList.add("past"));
       return node;
     }
     // On a phone, focusing the text box opens the keyboard on top of the answer, so the conversation gets the focus there.
@@ -260,7 +292,11 @@
       watch.observe(document.body, { childList: true, subtree: true });
       setTimeout(() => watch.disconnect(), 5000);
     }
-    const sourceLink = (s) => follow(el("a", { href: linkTo(s) }, icon("M10 14 20 4M14 4h6v6M18 14v6H4V6h6"), s.title), s);
+    /** "Shipping: Is delivery free?" is the page, and the place on it. */
+    function sourceLink(s) {
+      const place = s.at && s.title.endsWith(`: ${s.at}`) ? s.at : "";
+      return follow(el("a", { href: linkTo(s) }, el("span", {}, place ? s.title.slice(0, -place.length - 2) : s.title, place ? el("small", {}, place) : null), go()), s);
+    }
     /** Opens a link to the site without reloading when that is possible, and goes to the words it is about. */
     function follow(a, s) {
       a.onclick = (e) => {
@@ -272,18 +308,23 @@
           if (!isHere(s)) {
             // A site that changes pages without reloading (Next.js, React, Vue) can open the link itself. Then the chat never leaves the screen.
             const u = new URL(s.url);
+            // Watching starts before the site is asked: some sites put the new page there at once, and nothing would change afterwards.
+            if (s.at) arrive(s);
             if (u.origin === location.origin && !dispatchEvent(new CustomEvent("support-agent:navigate", { cancelable: true, detail: { url: u.pathname + u.search + u.hash } }))) {
-              e.preventDefault();
-              return void (s.at && arrive(s));
+              return void e.preventDefault();
             }
             // Only the part after "#" changes: the browser stays on this page, so the words are awaited here.
-            if (u.href.split("#")[0] === location.href.split("#")[0]) return void (s.at && arrive(s));
+            if (u.href.split("#")[0] === location.href.split("#")[0]) return;
+            if (arriving) arriving.disconnect();
             if (s.at) session.set("support-agent-place", JSON.stringify({ url: s.url, at: s.at }));
             return;
           }
           // Already on this page: opening it again would only reload everything and throw the visitor to the top.
           e.preventDefault();
-          const part = new URL(s.url).hash.length > 1 && !routeOf(new URL(s.url)) && document.getElementById(decodeURIComponent(new URL(s.url).hash.slice(1)));
+          const { hash } = new URL(s.url);
+          let id = hash.slice(1);
+          try { id = decodeURIComponent(id); } catch {} // "#100%" is not encoded, and still a real id
+          const part = id && !routeOf(new URL(s.url)) && document.getElementById(id);
           const way = part ? part.getBoundingClientRect().top : -scrollY;
           if (part) part.scrollIntoView({ block: "start", behavior: glide(way) }); else scrollTo({ top: 0, behavior: glide(way) });
           return;
@@ -293,9 +334,8 @@
       };
       return a;
     }
-    const chipsFor = (list) => el("div", { className: "chips" }, ...list.map((s) => { const b = el("button", { type: "button" }, s); b.onclick = () => choose(s); return b; }));
-    const hello = el("div", { className: "hello" }, el("h3", {}, "How can we help?"), el("p", {}, `Ask about ${config.about}. If the website doesn't say, I'll tell you and point you to a person.`), chipsFor(config.suggestions));
-    hello.querySelectorAll(".chips button").forEach((b) => b.append(icon("M5 12h14M13 6l6 6-6 6")));
+    const questions = (list, className = "rows") => el("div", { className }, ...list.map((s) => { const b = el("button", { type: "button" }, el("span", {}, s), go()); b.onclick = () => choose(s); return b; }));
+    const hello = el("div", { className: "hello" }, el("h3", {}, "How can we help?"), el("p", {}, `Ask about ${config.about}. If the website doesn't say, I'll tell you and point you to a person.`), config.suggestions.length ? questions(config.suggestions) : null);
     const redraw = () => { log.replaceChildren(); if (transcript.length) transcript.forEach(draw); else log.append(hello); again.hidden = !transcript.length; };
 
     /** The send button: grey without text, and a stop button while an answer is on its way. */
@@ -434,6 +474,7 @@
       // Full screen on a phone: tell screen readers that the page behind is out of reach.
       modal();
       opener.hidden = open;
+      opener.classList.toggle("back", !open && focus);
       opener.setAttribute("aria-expanded", String(open));
       session.set("support-agent-open", open ? "1" : "");
       if (open) log.scrollTop = log.scrollHeight;

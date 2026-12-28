@@ -15,26 +15,31 @@
   a{color:var(--brand)}
   button,input{font:inherit;color:inherit}
   :focus-visible{outline:3px solid var(--brand);outline-offset:2px}
-  button{cursor:pointer;min-height:48px;padding:10px 20px;border-radius:10px;border:1px solid var(--line);background:var(--card);font-weight:550}
+  button{cursor:pointer;min-height:48px;padding:10px 20px;border-radius:12px;border:1px solid var(--line);background:var(--card);font-weight:550}
+  button{transition:background-color .15s,border-color .15s,transform .12s}
   button:hover{border-color:var(--soft)}
+  button:active:not(:disabled){transform:scale(.98)}
   button.main{background:var(--brand);border-color:var(--brand);color:var(--brand-ink)}
   button.main:hover{background:#0f4639}
   button.quiet{border-color:transparent;background:none;color:var(--soft);padding-inline:8px;text-decoration:underline;text-underline-offset:3px}
   button:disabled{opacity:.6;cursor:default}
-  input[type=text],input[type=password],input[type=email],input[type=tel]{width:100%;min-height:48px;padding:10px 14px;border:1px solid #87938f;border-radius:10px;background:#fff}
-  label{display:block;font-weight:550}
+  input[type=text],input[type=password],input[type=email],input[type=tel]{width:100%;min-height:48px;padding:10px 14px;border:1px solid #87938f;border-radius:12px;background:#fff}
+  input:not([type=color]){transition:border-color .15s,box-shadow .15s}
+  input:not([type=color]):focus{outline:2px solid transparent;border-color:var(--brand);box-shadow:0 0 0 3px #14594a33}
+  label{display:block;font-weight:550;margin-bottom:6px}
+  form>.row{margin-top:-14px}
   .hint{color:var(--soft);font-size:15px}
   main{max-width:1180px;margin:0 auto;padding:clamp(28px,6vw,72px) 20px 80px}
   .start{max-width:680px;margin:0 auto;display:grid;gap:20px}
   .start .lead{font-size:19px;color:var(--soft)}
   .row{display:flex;gap:10px}.row input{flex:1;min-width:0}
-  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:clamp(18px,3vw,28px);display:grid;gap:16px}
-  .say{padding:12px 16px;border-radius:10px;font-size:16px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:clamp(18px,3vw,28px);display:grid;gap:16px}
+  .say{padding:12px 16px;border-radius:12px;font-size:16px}
   .good{background:var(--good-bg);color:var(--good)}.warn{background:var(--warn-bg);color:var(--warn)}.bad{background:var(--bad-bg);color:var(--bad)}
   .bar{height:6px;border-radius:3px;background:var(--line);overflow:hidden}
   .bar::after{content:"";display:block;width:35%;height:100%;border-radius:3px;background:var(--brand);animation:slide 1.6s ease-in-out infinite}
   @keyframes slide{from{transform:translateX(-100%)}to{transform:translateX(290%)}}
-  @media(prefers-reduced-motion:reduce){.bar::after{animation:none;width:100%}}
+  @media(prefers-reduced-motion:reduce){button,input{transition:none!important}.bar::after{animation:none;width:100%}}
   .sites{list-style:none;margin:0;padding:0;display:grid;gap:8px}
   .sites button{width:100%;text-align:left;display:flex;justify-content:space-between;gap:16px;align-items:baseline;flex-wrap:wrap}
   .sites .hint{font-weight:400;overflow-wrap:anywhere}
@@ -44,8 +49,8 @@
   .left{display:grid;gap:20px;min-width:0}
   .cols>.left{grid-column:1;grid-row:1}
   .preview{grid-column:2;grid-row:1;position:sticky;top:20px;display:grid;gap:10px}
-  iframe{width:100%;height:min(680px,calc(100vh - 90px));min-height:520px;border:1px solid var(--line);border-radius:16px;background:#fff}
-  .code{display:block;padding:14px 16px;border-radius:10px;background:#16201d;color:#e9f1ee;font:15px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;overflow-wrap:anywhere;white-space:pre-line;user-select:all}
+  iframe{width:100%;height:min(680px,calc(100vh - 90px));min-height:520px;border:1px solid var(--line);border-radius:18px;background:#fff}
+  .code{display:block;padding:14px 16px;border-radius:12px;background:#16201d;color:#e9f1ee;font:15px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;overflow-wrap:anywhere;white-space:pre-line;user-select:all}
   .actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
   ol{margin:0;padding-left:22px;display:grid;gap:6px}
   details summary{cursor:pointer;font-weight:550;min-height:32px}
@@ -53,7 +58,7 @@
   form{display:grid;gap:18px}
   .pair{display:grid;grid-template-columns:1fr 1fr;gap:16px}
   .colour{display:flex;gap:12px;align-items:center}
-  input[type=color]{width:64px;height:48px;padding:4px;border:1px solid #87938f;border-radius:10px;background:#fff;cursor:pointer}
+  input[type=color]{width:64px;height:48px;padding:4px;border:1px solid #87938f;border-radius:12px;background:#fff;cursor:pointer}
   fieldset{border:0;margin:0;padding:0;display:grid;gap:8px}legend{padding:0;font-weight:550;margin-bottom:6px}
   ul.plain{margin:0;padding-left:20px}
   @media(max-width:960px){.cols{grid-template-columns:minmax(0,1fr)}.preview,.cols>.left{grid-column:1;grid-row:auto;position:static}}
@@ -111,7 +116,7 @@
           <form id="edit">
             <div><label for="siteName">Name</label><input id="siteName" type="text" maxlength="60" required></div>
             <div><label for="about">The chat says "Ask about..."</label><input id="about" type="text" maxlength="160"></div>
-            <div><label for="accent">Colour</label><div class="colour"><input id="accent" type="color"><span class="hint">Used for the button and the top of the chat</span></div></div>
+            <div><label for="accent">Colour</label><div class="colour"><input id="accent" type="color"><span class="hint">Used for the chat button and the visitor's messages</span></div></div>
             <div class="pair"><div><label for="email">Email for visitors</label><input id="email" type="email"></div><div><label for="phone">Phone for visitors</label><input id="phone" type="tel"></div></div>
             <div class="pair"><div><label for="whatsapp">WhatsApp</label><input id="whatsapp" type="tel" placeholder="+91 98765 43210"></div><div><label for="contactPage">Contact page</label><input id="contactPage" type="text" inputmode="url"></div></div>
             <fieldset><legend>Question buttons</legend>

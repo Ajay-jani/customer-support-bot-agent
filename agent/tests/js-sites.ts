@@ -33,9 +33,11 @@ try {
   await Promise.all(["/module", "/import", "/injected"].map(async (path) => check(await open(path).then(() => true, () => false), `the chat appears when loaded as ${path.slice(1)}`)));
   { const s = await open("/"); await s.ask("What does a kite cost?"); await s.p.locator("#support-agent .src a").click(); await s.p.waitForTimeout(300);
     check(s.at() === "/pricing" && s.loads() === 1, "a source link opens without reloading");
+    check(await s.p.evaluate(() => document.activeElement?.tagName) === "H2", "a site that shows the new page at once: the chat still goes to the words");
     await s.p.locator("#support-agent #q").fill("Can I talk to a human?"); await s.p.keyboard.press("Enter"); const contact = s.p.locator("#support-agent a.main").last(); await contact.waitFor(); await contact.click(); await s.p.waitForTimeout(300);
     check(s.at() === "/contact" && s.loads() === 1 && await s.p.locator("#support-agent .panel").isVisible(), "Contact a person opens without reloading, and the chat stays"); }
   { const s = await open("/"); await s.ask("What does a kite cost?"); const log = s.p.locator("#support-agent .log");
+    await log.evaluate(async (e) => { for (let was = -1, still = 0; still < 15; await new Promise(requestAnimationFrame)) { still = e.scrollTop === was ? still + 1 : 0; was = e.scrollTop; } }); // the chat may still glide to the answer
     await log.evaluate((e) => { for (let i = 0; i < 40; i++) e.append(Object.assign(document.createElement("p"), { textContent: "line" })); e.scrollTop = 120; }); await s.p.waitForTimeout(100);
     // The new body holds a dead copy of the chat, as Turbo keeps in its saved pages.
     await s.p.evaluate(() => { const b = document.createElement("body"); b.innerHTML = '<h1>New</h1><div id="support-agent"></div>'; document.documentElement.replaceChild(b, document.body); }); await s.p.waitForTimeout(200);
@@ -43,6 +45,9 @@ try {
     await s.p.evaluate(() => { document.body.innerHTML = "<h1>Again</h1>"; }); await s.p.waitForTimeout(200); check(await s.p.locator("#support-agent .panel").isVisible(), "the body is emptied: the chat comes back");
     const tries = await s.p.evaluate(async () => { let n = 0; for (; n < 50; n++) { const h = document.querySelector("#support-agent"); if (!h) break; h.remove(); await new Promise((r) => setTimeout(r, 5)); } return n; });
     check(tries < 10, `a site that keeps removing the chat wins (after ${tries} times)`); }
+  await agent.close(); agent = await agentFor("/pricing", "/#100%");
+  { const s = await open("/"); const errors: string[] = []; s.p.on("pageerror", (e) => errors.push(e.message)); await s.ask("Can I talk to a human?"); await s.p.locator("#support-agent a.main").click(); await s.p.waitForTimeout(200);
+    check(!errors.length, `a link that ends in "#100%" works (${errors.join() || "no errors"})`); }
   await agent.close(); agent = await agentFor("/hash#/pricing", "/hash#/contact");
   { const s = await open("/hash"); await s.ask("What does a kite cost?"); await s.p.locator("#support-agent .src a").click(); await s.p.waitForTimeout(400);
     check(s.at() === "/hash#/pricing" && await s.title() === "Pricing" && s.loads() === 1, `"#/pricing" addresses: the link opens that page (${s.at()})`);

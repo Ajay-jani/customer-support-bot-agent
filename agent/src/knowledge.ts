@@ -8,7 +8,7 @@ import { SearchIndex } from "./search.ts";
 import type { Vectors } from "./vectors.ts";
 
 /** Raise this when content is read differently, such as with a new rule for what is private: older copies are then read again. */
-const READER = 4;
+const READER = 5;
 
 interface SourceState { name: string; loaded?: Loaded; loadedAt?: number; error?: string }
 
@@ -22,6 +22,7 @@ export class Knowledge {
   readonly states: SourceState[];
   private config: Config;
   private timer?: NodeJS.Timeout;
+  private stopped = false;
   private file?: string;
   /** `file` keeps the last good copy, so that a restart does not leave visitors waiting while a large site is read again. */
   constructor(config: Config, file?: string) {
@@ -74,7 +75,7 @@ export class Knowledge {
         log(`source ${state.name} failed: ${state.error}`);
       }
     }));
-    if (!changed) return;
+    if (!changed || this.stopped) return; // removed meanwhile: its files are gone and must not come back
     if (this.file) try { Knowledge.save(this.file, this.config, this.states); } catch (e) { log(`could not save a copy of the content: ${(e as Error).message}`); }
     if (!this.build()) return; // nothing new: keep the index that is already built
     void this.vectors?.index(this.index.chunks).catch((e) => log(`search by meaning could not be updated: ${e.message}`));
@@ -104,8 +105,9 @@ export class Knowledge {
 
   /** Refreshes on a timer, and never starts a refresh while one is still running. */
   keepFresh(log: (line: string) => void) {
-    const next = () => { this.timer = setTimeout(async () => { await this.refresh(log).catch((e) => log(String(e))); next(); }, this.ready ? this.config.refreshMinutes * 60_000 : 15_000); };
+    const next = () => { this.timer = setTimeout(async () => { await this.refresh(log).catch((e) => log(String(e))); if (!this.stopped) next(); }, this.ready ? this.config.refreshMinutes * 60_000 : 15_000); };
     next();
   }
-  stop() { clearTimeout(this.timer); }
+  /** Also while a refresh is running: otherwise that refresh would plan the next one, and a removed website would be read forever. */
+  stop() { this.stopped = true; clearTimeout(this.timer); }
 }

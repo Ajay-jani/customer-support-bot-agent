@@ -18,6 +18,12 @@ export const isTrick = (text: string) => TRICKS.some((r) => r.test(text.normaliz
 
 /** Free AI services may keep what they are sent, so personal details are removed before a message leaves this server or is logged. */
 export function redact(text: string): string {
+  // "Are you open on 25-12-2026?" needs its date. It has as many digits as a phone number, so it is stepped over.
+  // Each split gives: text, the date, the date's separator (already part of the date).
+  return text.split(DATE).map((part, i) => (i % 3 === 0 ? hidePersonal(part) : i % 3 === 1 ? part : "")).join("");
+}
+const DATE = /(?<![\p{L}\p{N}+.-]|\d )((?:0?[1-9]|[12]\d|3[01])([-.])(?:0?[1-9]|1[0-2])\2(?:19|20)\d\d|(?:19|20)\d\d-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?![\p{L}\p{N}]|[-.]\d)/u;
+function hidePersonal(text: string): string {
   return text
     .replace(/[\p{L}\p{N}_.+-]+@[\p{L}\p{N}_-]+(\.[\p{L}\p{N}_-]+)+/gu, "[email removed]")
     .replace(/(?<![\p{L}\p{N}])\+?\p{Nd}(?:[ ().-]{0,2}\p{Nd}){7,18}(?![\p{L}\p{N}])/gu, (m) =>
@@ -65,11 +71,18 @@ export function asksForPrivate(text: string): boolean {
   return PASSWORD_ASKS.some((r) => r.test(t)) || (!ORDINARY.test(t) && PRIVATE_ASKS.some((r) => r.test(t)));
 }
 
+const PERSON = "(human|person|someone|somebody|agent|representative|operator|staff|support)";
+/** "Talk to an agent" asks for a person. "What does a chat agent cost?" and "a bot that can talk to staff" ask about a product. */
+function wantsPerson(t: string): boolean {
+  if (/\b(bots?|chatbots?|ai|assistants?|apps?|software|system|website|it) (that |which )?(can |could |will |would |should |to )*(speak|talk|chat|connect)\b/.test(t)) return false;
+  return new RegExp(`\\b(speak|talk|chat)( \\w+)? (to|with)\\b.{0,18}\\b${PERSON}\\b|\\b(connect|get|transfer) me\\b.{0,20}\\b${PERSON}\\b|^(live )?(speak|talk|chat) ${PERSON}( please)?$|^(human|agent|representative|operator|real person)( please)?$`).test(t);
+}
+
 export type SmallTalk = "greeting" | "thanks" | "human";
 export function smallTalk(text: string): SmallTalk | null {
   const t = text.toLowerCase().replace(/[^\p{L}\p{N}' ]/gu, "").trim();
   if (/^(h+i+|hel+o+|helo+|he+y+|hiya|namaste|good (morning|afternoon|evening))( there| team)?$/.test(t)) return "greeting";
   if (/^(ok(ay)? |great |perfect )?(thanks|thank you|thankyou|cheers|thx)( so much| very much| a lot)?$|^(ok|okay|great|perfect|bye|goodbye)$/.test(t)) return "thanks";
-  if (/\b(speak|talk|chat|connect me|get me|transfer me)\b.{0,20}\b(human|person|someone|somebody|agent|representative|operator|staff|support)\b|^(human|agent|representative|operator|real person)( please)?$/.test(t)) return "human";
+  if (wantsPerson(t)) return "human";
   return null;
 }

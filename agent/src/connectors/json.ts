@@ -17,13 +17,22 @@ export async function loadJson(source: Extract<Source, { type: "json" }>, siteUr
   else if (!source.paging) rows = pick((await getJson(source.from, source.headers)).data);
   else {
     const { offset, limit, size } = source.paging;
+    // An API may give fewer items than asked for: 100 at most, whatever "size" says. So the first page shows how many really
+    // come at a time, and the list has ended when a later page holds fewer.
+    let full = 0, first = "";
     while (rows.length <= MAX_ROWS) {
       const url = new URL(source.from);
       url.searchParams.set(offset, String(rows.length));
       url.searchParams.set(limit, String(size));
-      const page = pick((await getJson(url.href, source.headers)).data);
+      // After a short first page this request is only a check, and some APIs answer it with an error.
+      const checking = full > 0 && full < size && rows.length === full;
+      let page: Row[];
+      try { page = pick((await getJson(url.href, source.headers)).data); } catch (e) { if (checking) break; throw e; }
+      const start = JSON.stringify(page[0]);
+      if (checking && start === first) break; // it does not know "offset", and sends the same page again
+      full ||= page.length; first ||= start;
       rows.push(...page);
-      if (page.length < size) break;
+      if (!page.length || page.length < full) break;
     }
   }
   const where = Object.entries(source.where ?? {});

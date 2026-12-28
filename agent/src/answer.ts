@@ -275,7 +275,7 @@ function answersIt(question: string, chunk: Chunk, index: SearchIndex, previous 
   const has = (pattern: string) => new RegExp(pattern, "i").test(chunk.text);
   if (/\bhow (long|soon|quickly|fast)\b/i.test(question)) return has(`${number}[^.\\n]{0,20}\\b(minute|hour|day|week|month|year|cm|m|metre)s?\\b`);
   // "Where is your office?" needs a place, not a sentence about working from one.
-  if (/\b(where|kaha|kahan)\b.*\b(office|shop|store|showroom|studio|clinic|branch|located|based|address)\b|\b(office|shop|store|showroom|clinic|address) (kaha|kahan)\b/i.test(question) && !/\bwhere (can|do) i\b/i.test(question)) return has("\\d{5,6}\\b|\\b(road|rd|street|avenue|lane|floor|building|near|plaza|square|highway|address)\\b");
+  if (/\b(where|kaha|kahan)\b.*\b(office|shop|store|showroom|studio|clinic|branch|located|based|address)\b|\b(office|shop|store|showroom|clinic|address) (kaha|kahan)\b|\b(your|ur|office|shop|store|company|postal|street) (\w+ )?address\b(?<!\b(e-?mail|web|website|ip) address)/i.test(question) && !/\bwhere (can|do) i\b/i.test(question)) return has("\\d{5,6}\\b|\\b(road|rd|street|avenue|lane|floor|building|near|plaza|square|highway|address)\\b");
   if (/\bwhat time\b/i.test(question)) return has("\\d ?([ap]\\.?m|h)\\b|\\d:\\d\\d|\\b(noon|midnight|24 hours)\\b");
   const counted = question.match(/\bhow many (\p{L}+)/iu)?.[1];
   // "Eleven rooms" answers "how many rooms"; a number elsewhere in the passage does not.

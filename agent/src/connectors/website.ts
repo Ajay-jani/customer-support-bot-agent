@@ -122,7 +122,7 @@ async function sitemap(origin: string, listed: string[]): Promise<string[]> {
     try {
       const res = await get(queue.shift()!);
       if (res.status !== 200) continue;
-      for (const [, loc] of res.body.matchAll(/<loc>\s*([^<\s]+)\s*<\/loc>/g)) {
+      for (const [, loc] of res.body.matchAll(/<loc>\s*(?:<!\[CDATA\[\s*)?([^<\s\]]+)\s*(?:\]\]>\s*)?<\/loc>/g)) {
         const url = loc.replace(/&amp;/g, "&");
         if (!URL.canParse(url) || new URL(url).origin !== origin) continue;
         // Shopify writes "sitemap_products_1.xml?from=1&to=9", so look at the path only.

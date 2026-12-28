@@ -5,6 +5,7 @@ import type { AiChain } from "./ai.ts";
 import { answer, PROMPT_VERSION, type Reply, type Turn } from "./answer.ts";
 import { ReplyCache } from "./cache.ts";
 import type { Config } from "./config.ts";
+import { asksMore } from "./followup.ts";
 import { redact } from "./guard.ts";
 import { Knowledge } from "./knowledge.ts";
 import { Store } from "./limits.ts";
@@ -77,11 +78,14 @@ export class Site {
     } else {
       const { sessions } = this, key = `${visitor}|${address}`;
       const session = visitor === "none" ? undefined : sessions.get(key);
-      reply = await answer(message, session && input.fresh !== true && session.at > Date.now() - SESSION_MS ? session.turns : [], this.knowledge, config, this.ai, this.log, { cache: this.cache, allowAi: () => this.allowAi(address) });
+      const turns = session && input.fresh !== true && session.at > Date.now() - SESSION_MS ? session.turns : [];
+      reply = await answer(message, turns, this.knowledge, config, this.ai, this.log, { cache: this.cache, allowAi: () => this.allowAi(address) });
       if (visitor !== "none" && (reply.kind === "answer" || reply.kind === "unknown")) {
         if (sessions.size >= MAX_SESSIONS) sessions.delete(sessions.keys().next().value!);
         sessions.delete(key);
-        sessions.set(key, { turns: [{ question: redact(message), topic: reply.sources.length === 1 ? reply.sources[0].title : "", from: reply.sources[0] }], at: Date.now() });
+        // "How long does it take?" and then "and the cost?": the subject is still the one from before.
+        const before = asksMore(message) ? turns.at(-1) : undefined;
+        sessions.set(key, { turns: [{ question: before?.question ?? redact(message), topic: reply.sources.length === 1 ? reply.sources[0].title : before && !reply.sources.length ? before.topic : "", from: reply.sources[0] ?? before?.from }], at: Date.now() });
       }
       try { store.record({ kind: reply.busy ? "busy" : reply.kind, how: reply.how, model: reply.model, prompt: PROMPT_VERSION, ms: Date.now() - began, question: redact(message) }); }
       catch (e) { this.log(`could not write the log: ${(e as Error).message}`); } // never lose a good answer over the log

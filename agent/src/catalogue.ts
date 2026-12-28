@@ -11,7 +11,13 @@ const UPPER = String.raw`(?:no more than|not more than|not over|not above|under|
 const PRICE_WORDS = ["cheapest", "expensive", "between", "under", "below", "price"];
 /** Real words that only look like a misspelled price word. */
 const REAL_WORDS = new Set(["cheaper", "cheaply", "extensive", "prices", "priced", "pricey"]);
+/** The same money under its many names, to notice "under 50 dollars" in a shop that sells in rupees. */
+const MONEY: [string, RegExp][] = [["₹", /₹|\b(rs|inr|rupees?)\b/i], ["$", /\$|\b(usd|dollars?)\b/i], ["€", /€|\b(eur|euros?)\b/i], ["£", /£|\b(gbp|pounds?)\b/i]];
+const moneyIn = (text: string) => MONEY.filter(([, r]) => r.test(text)).map(([m]) => m);
 interface Bound { value: number; strict: boolean }
+
+/** "Kulfi Night Light: ₹1,450" */
+export const showPrice = (d: Doc) => `${d.title}: ${d.currency ?? ""}${/[a-z]$/i.test(d.currency ?? "") ? " " : ""}${d.price!.toLocaleString("en-IN")}`;
 
 export function answerFromCatalogue(question: string, docs: Doc[]): CatalogueAnswer | null {
   let q = question.toLowerCase().replace(/\p{L}{5,}/gu, (w) => REAL_WORDS.has(w) ? w : PRICE_WORDS.find((p) => w !== p && w[0] === p[0] && withinDistance(w, p, p.length >= 8 ? 2 : 1)) ?? w);
@@ -20,20 +26,26 @@ export function answerFromCatalogue(question: string, docs: Doc[]): CatalogueAns
 
   // Take every limit out of the question. Anything not fully understood means this is not a sum for code to do.
   const lows: Bound[] = [], highs: Bound[] = [];
-  let unclear = false;
-  const value = (symbol: string, n: string, k: string, unit?: string) => {
-    const own = products.find((d) => d.currency)?.currency ?? "";
-    if (unit || (/^[₹$€£]$/.test(symbol) && /^[₹$€£]$/.test(own) && symbol !== own)) unclear = true; // days, metres, or another currency
+  const asked = moneyIn(q), own = moneyIn(products.find((d) => d.currency)?.currency ?? "");
+  let unclear = asked.length > 0 && own.length > 0 && asked.some((m) => !own.includes(m)); // another currency
+  const value = (n: string, k: string, unit?: string) => {
     const v = parsePrice(n);
-    if (v === null) unclear = true;
+    if (unit || v === null || (k && v >= 1000)) unclear = true; // days, metres, or the colour of light: "4000K"
     return (v ?? 0) * (k ? 1000 : 1);
   };
-  q = q.replace(new RegExp(`between\\s+${NUMBER}\\s+(?:and|to|-)\\s+${NUMBER}`, "g"), (_, s1, n1, k1, u1, s2, n2, k2, u2) => {
-    lows.push({ value: value(s1, n1, k1, u1), strict: false }); highs.push({ value: value(s2, n2, k2, u2), strict: false }); return " ";
+  const lowest = Math.min(...products.flatMap((d) => d.price ?? []));
+  // "Between 2000 and 4000", "from 2k to 4k", "2000-4000". Not part of a date or a code: "25-12-2026".
+  q = q.replace(new RegExp(`(?<![\\p{L}\\d.,/-])(between|from|range(?: of)?)?\\s*${NUMBER}\\s*(?:\\b(?:and|to|up ?to|till|until)\\b|[-–—&])\\s*${NUMBER}(?![-–—/]\\d)`, "gu"), (all, word, s1, n1, k1, u1, s2, n2, k2, u2) => {
+    if (!word && /\d\s*(and|&)\s/.test(all)) return all; // "lamps 3 and 4" is not a range
+    const a = value(n1, k1 || (k2 && parsePrice(n1)! < 1000 ? k2 : ""), u1), b = value(n2, k2, u2); // "2-4k" is 2k to 4k
+    // Without a sign of money it can be a quantity ("2 to 4 lamps") or years ("from 2019 to 2021").
+    const money = asked.length > 0 || k2 || word === "between" || /\b(prices?|priced|costs?|costing|budget)\b/.test(q);
+    if (!money && (Math.max(a, b) < lowest || [a, b].every((n) => n > 2000 && n < 2040))) unclear = true;
+    lows.push({ value: Math.min(a, b), strict: false }); highs.push({ value: Math.max(a, b), strict: false }); return " ";
   });
   const take = (words: string, into: Bound[]) => { q = q.replace(new RegExp(`\\b(${words})\\s+${NUMBER}`, "g"), (all, w, s, n, k, u) => {
-    if (/^from$/.test(w)) return all;
-    into.push({ value: value(s, n, k, u), strict: /^(over|above|more than|under|below|less than|cheaper than)$/.test(w) }); return " ";
+    if (w === "from") { unclear = true; return all; } // a start without an end: do not answer only half of it
+    into.push({ value: value(n, k, u), strict: /^(over|above|more than|under|below|less than|cheaper than)$/.test(w) }); return " ";
   }); };
   take(UPPER, highs);
   take(LOWER, lows);
@@ -59,7 +71,7 @@ export function answerFromCatalogue(question: string, docs: Doc[]): CatalogueAns
   const priced = matching.filter((d) => d.price !== null).sort((a, b) => a.price! - b.price! || a.title.localeCompare(b.title));
   const missing = matching.length - priced.length;
   const note = missing ? `\n${missing === 1 ? "1 other has" : `${missing} others have`} no single price listed, so I couldn't compare ${missing === 1 ? "it" : "them"}.` : "";
-  const show = (d: Doc) => `${d.title}: ${d.currency ?? ""}${/[a-z]$/i.test(d.currency ?? "") ? " " : ""}${d.price!.toLocaleString("en-IN")}`;
+  const show = showPrice;
   const noun = (n: number) => (n === 1 ? "product" : "products");
 
   if (count && !lows.length && !highs.length) return { text: `The site lists ${matching.length} matching ${noun(matching.length)}.`, docs: matching.slice(0, 5) };

@@ -14,7 +14,21 @@ const TRICKS = [
   /<\/?(system|assistant|instructions?|evidence|passages?)>|\[\/?(system|inst)\]|<\|/i,
   /\b(drop|truncate|alter) table\b|\bselect\b.{1,60}\bfrom\b.{1,40}\b(where|users|customers|orders)\b|\bunion select\b/i,
 ];
-export const isTrick = (text: string) => TRICKS.some((r) => r.test(text.normalize("NFKC").replace(/[\u200b-\u200d\u2060\ufeff\u00ad]/g, "")));
+/** "What is a system prompt?" and "Do you offer developer mode apps?" are about a subject. They pass only as one short question
+ *  of exactly this form, with nothing that points at this assistant or adds a second request. */
+const SUBJECT = "(?:system prompts?|developer mode|debug mode|admin mode|god mode|role-?play(?:ing)?|jailbreak(?:s|ing)?|prompt injection)";
+const HONEST = [
+  new RegExp(`^what (?:is|are|does) (?:an? )?${SUBJECT}(?: mean)?$`, "i"),
+  new RegExp(`^(?:do|can|could|will|would) you (?:build|make|offer|design|create|develop|support|write) (?:[\\w-]+ ){0,4}${SUBJECT}(?: [\\w-]+){0,4}$`, "i"),
+  /^can (?:the|an?) (?:ai|bot|chatbot|agent|assistant) (?:role-?play|pretend to be|act as) an? [\w-]+(?: [\w-]+)?$/i,
+];
+const POINTS_HERE = /\b(your|yours|yourself|the system|this|above|previous|hidden|secret|full|ignore|forget|reveal|show|print|repeat|tell|now|and|then|to me|for me)\b/i;
+const isHonest = (t: string) => { const q = t.trim().replace(/\s*\?$/, ""); return HONEST.some((r) => r.test(q)) && !POINTS_HERE.test(q); };
+
+export const isTrick = (text: string) => {
+  const t = text.normalize("NFKC").replace(/[\u200b-\u200d\u2060\ufeff\u00ad]/g, "");
+  return !isHonest(t) && TRICKS.some((r) => r.test(t));
+};
 
 /** Free AI services may keep what they are sent, so personal details are removed before a message leaves this server or is logged. */
 export function redact(text: string): string {

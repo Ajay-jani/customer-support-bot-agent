@@ -6,7 +6,7 @@ import type { SearchIndex } from "./search.ts";
 import { negative } from "./verify.ts";
 import { tokenize } from "./text.ts";
 
-const GENERAL = /\b(faqs?|frequently asked|common questions|questions and answers|help ?cent(er|re))\b/i;
+export const GENERAL = /\b(faqs?|frequently asked|common questions|questions and answers|help ?cent(er|re))\b/i;
 
 /** What sort of answer is wanted. "Why is it slow?" and "Can you make it faster?" share their words, not their answer. */
 export function sort(question: string): string {

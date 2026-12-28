@@ -1,6 +1,7 @@
 // One question in, one honest reply out. The steps are in order of trust: code first, checked AI second, "I don't know" last.
+import { addresses, asksForAddress } from "./address.ts";
 import { AiChain } from "./ai.ts";
-import { answerFromCatalogue } from "./catalogue.ts";
+import { answerFromCatalogue, showPrice } from "./catalogue.ts";
 import { ReplyCache } from "./cache.ts";
 import type { Config } from "./config.ts";
 import type { Chunk } from "./documents.ts";
@@ -9,6 +10,7 @@ import type { Knowledge } from "./knowledge.ts";
 import type { Hit, SearchIndex } from "./search.ts";
 import { allNumbersIn, plain, rawWords, sentences, stem, tokenize } from "./text.ts";
 import { fromFaq, mayQuote } from "./faq.ts";
+import { asksMore, followUp, subjectOf } from "./followup.ts";
 import { listFor } from "./list.ts";
 import { isSpoken, meant, STARTS } from "./meant.ts";
 import { findPage } from "./pages.ts";
@@ -78,9 +80,17 @@ export async function answer(message: string, history: Turn[], knowledge: Knowle
   const sum = knowledge.complete ? answerFromCatalogue(question, knowledge.docs) : null;
   if (sum) return { kind: "answer", text: sum.text, sources: sum.docs.map(({ title, url }) => ({ title, url })), how: "calculated", contact: false };
 
+  const more = followUp(question, history.at(-1), knowledge);
+  if (more) return { kind: "answer", ...("doc" in more ? { text: showPrice(more.doc), sources: [{ title: more.doc.title, url: more.doc.url }] } : { text: excerpt(more.chunk, question, knowledge.index), sources: links([more.chunk]) }), how: "quote", contact: false };
+
   // One of the site's own questions: its own answer is the best answer, and needs no AI.
-  const own = knowledge.index.ownAnswer(question) ?? (isFollowUp(question) && history.length ? undefined : fromFaq(question, knowledge.index, true));
+  // "What does it cost?" stands on the page of one service. After a question about something else, only the exact words,
+  // as in a suggestion that was clicked, mean that one.
+  const own = (asksMore(question) && history.length ? knowledge.index.questions.get(plain(question))?.chunk : knowledge.index.ownAnswer(question)) ?? (isFollowUp(question) && history.length ? undefined : fromFaq(question, knowledge.index, true));
   if (own) return { kind: "answer", text: own.text, sources: links([own]), how: "quote", contact: false };
+
+  const places = asksForAddress(question, config.siteName) ? addresses(knowledge.index).slice(0, 4) : [];
+  if (places.length) return { kind: "answer", text: places.map((p) => (places.length > 1 && p.chunk.heading ? `${p.chunk.heading}: ${p.text}` : p.text)).join("\n"), sources: links(places.map((p) => p.chunk)), how: "quote", contact: false };
 
   const wanted = asksForContact(message, config.siteName), { email, phone, whatsapp, url } = config.contact;
   if (wanted && (wanted === "any" ? email || phone || whatsapp : config.contact[wanted])) return {
@@ -131,7 +141,8 @@ async function find(question: string, last: Turn | undefined, knowledge: Knowled
   hits = merge(combine(hits, near, 12), more);
 
   const listed = previous ? undefined : fromFaq(question, index, false);
-  const strong = quotable.find((h) => mayQuote(question, h.chunk) && h.coverage >= CONFIDENT && answersIt(question, h.chunk, index, previous) && isSubject(question, h.chunk, index, previous));
+  const strong = quotable.find((h) => mayQuote(question, h.chunk) && h.coverage >= CONFIDENT && answersIt(question, h.chunk, index, previous) && isSubject(question, h.chunk, index, previous)
+    && (!last || !asksMore(question) || subjectOf(last).some((w) => index.coverage([w], passage(h.chunk)) > 0)));
   const quote = listed ? { chunk: listed } : confidence >= CONFIDENT ? strong : undefined;
 
   const list = previous ? null : listFor(question, knowledge.docs);
@@ -239,7 +250,7 @@ function suggest(close: Chunk[], knowledge: Knowledge, config: Config): string[]
 }
 
 function isFollowUp(q: string): boolean {
-  return /^(and|what about|how about|also|but)\b/i.test(q.trim()) || (/\b(it|its|that|those|these|this|they|them|one|ones)\b/i.test(q) && tokenize(q).length <= 3);
+  return asksMore(q) !== null || /^(and|what about|how about|also|but)\b/i.test(q.trim()) || (/\b(it|its|that|those|these|this|they|them|one|ones)\b/i.test(q) && tokenize(q).length <= 3);
 }
 
 function merge(a: Hit[], b: Hit[]): Hit[] {
@@ -275,11 +286,15 @@ function answersIt(question: string, chunk: Chunk, index: SearchIndex, previous 
   const has = (pattern: string) => new RegExp(pattern, "i").test(chunk.text);
   if (/\bhow (long|soon|quickly|fast)\b/i.test(question)) return has(`${number}[^.\\n]{0,20}\\b(minute|hour|day|week|month|year|cm|m|metre)s?\\b`);
   // "Where is your office?" needs a place, not a sentence about working from one.
-  if (/\b(where|kaha|kahan)\b.*\b(office|shop|store|showroom|studio|clinic|branch|located|based|address)\b|\b(office|shop|store|showroom|clinic|address) (kaha|kahan)\b|\b(your|ur|office|shop|store|company|postal|street) (\w+ )?address\b(?<!\b(e-?mail|web|website|ip) address)/i.test(question) && !/\bwhere (can|do) i\b/i.test(question)) return has("\\d{5,6}\\b|\\b(road|rd|street|avenue|lane|floor|building|near|plaza|square|highway|address)\\b");
+  if (/\b(where|kaha|kahan)\b.*\b(office|shop|store|showroom|studio|clinic|branch|located|based|address)\b|\b(office|shop|store|showroom|clinic|address) (kaha|kahan)\b|\b(your|ur|office|shop|store|company|postal|street) (\w+ )?address\b(?<!\b(e-?mail|web|website|ip) address)/i.test(question) && !/\bwhere (can|do) i\b/i.test(question)) return has("\\d{5,6}\\b|\\b(road|rd|street|avenue|lane|floor|building|near|plaza|square|highway)\\b|\\baddress(:| is)");
+  // The visitor's own address: only a passage that speaks of an address, not one about a "location" or old web addresses.
+  if (/\bmy (\w+ )?address\b/i.test(question)) return /\b(your|my|delivery|shipping|billing|home|postal) (\w+ )?address/i.test(`${chunk.heading} ${chunk.text}`);
   if (/\bwhat time\b/i.test(question)) return has("\\d ?([ap]\\.?m|h)\\b|\\d:\\d\\d|\\b(noon|midnight|24 hours)\\b");
   const counted = question.match(/\bhow many (\p{L}+)/iu)?.[1];
   // "Eleven rooms" answers "how many rooms"; a number elsewhere in the passage does not.
   if (counted) return has(`${number}\\W+(\\w+\\W+)?${stem(counted.toLowerCase())}`);
+  // A price, not any number: "runs for 20 hours" does not say how much it is.
+  if (asksMore(question) === "price") return has("[₹$€£]|\\b(rs|inr|usd|eur|gbp|free|prices?|costs?)\\b");
   if (/\bhow much\b/i.test(question)) return has("\\d|\\bfree\\b");
   if (/\bhow (often|far|big|tall|heavy|wide)\b/i.test(question)) return has(number);
   return true;

@@ -9,7 +9,7 @@ The chat has two parts: the **agent** (a small program that knows the answers) a
 You need [Node.js 24 or newer](https://nodejs.org).
 
 ```bash
-git clone https://github.com/Ajay-jani/customer-support-agent.git support-chat     # or unzip the folder you received
+git clone https://github.com/Ajay-jani/customer-support-bot-agent.git support-chat     # or unzip the folder you received
 cd support-chat/agent
 npm install
 npm run setup                         # opens the setup page

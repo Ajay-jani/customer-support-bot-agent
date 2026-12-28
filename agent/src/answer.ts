@@ -255,14 +255,14 @@ function isSubject(question: string, chunk: Chunk, index: SearchIndex, previous 
   // A word the site never uses ("refund") was only found through a similar one ("start the return"), so it needs the heading too.
   const uses = words.length === 1 ? index.uses(words[0]) : 0;
   if (words.length !== 1 || previous || (!/^\s*who\b/i.test(question) && uses > 0 && uses <= 3)) return true;
-  return index.coverage(words, `${chunk.title} ${chunk.heading}`) > 0;
+  return index.coverage(words, `${chunk.title} ${chunk.under ?? ""} ${chunk.heading}`) > 0;
 }
 
 /** Is this passage an answer, or only about the same thing? The title usually says what the passage is about; whatever
  *  else was asked ("how heavy is the ...") has to appear in the passage itself. */
 function answersIt(question: string, chunk: Chunk, index: SearchIndex, previous = ""): boolean {
   const asked = [...new Set(tokenize(question))].filter((w) => index.coverage([w], chunk.title) === 0);
-  if (index.coverage(asked, `${chunk.heading} ${chunk.text}`) < 0.7) return false;
+  if (index.coverage(asked, `${chunk.under ?? ""} ${chunk.heading} ${chunk.text}`) < 0.7) return false;
   // Asked about the Kulfi, a passage about another lamp is a wrong answer however well the other words match.
   // In a follow-up ("is it safe outdoors?") the name comes from the question before.
   const own = index.namesIn([...new Set(tokenize(question))]);
@@ -327,7 +327,7 @@ export function excerpt(chunk: Chunk, question: string, index: SearchIndex): str
 function links(chunks: Chunk[]) {
   const seen = new Map<string, { url: string; title: string; at?: string }>();
   for (const c of chunks) if (!seen.has(c.url)) {
-    const at = c.heading || (c.title.endsWith("?") ? c.title : "");
+    const at = c.at || c.heading || (c.title.endsWith("?") ? c.title : "");
     seen.set(c.url, { url: c.url, title: c.heading && c.url.includes("#") ? `${c.title}: ${c.heading}` : c.title, ...(at && { at }) });
   }
   return [...seen.values()].slice(0, 4);

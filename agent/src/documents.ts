@@ -13,7 +13,7 @@ export interface Doc {
   /** Where the page keeps its frequently asked questions, if it has such a part. */
   faq?: { heading: string; anchor?: string };
 }
-export interface Chunk { id: number; doc: number; title: string; heading: string; url: string; text: string }
+export interface Chunk { id: number; doc: number; title: string; heading: string; url: string; text: string; /** The heading above this one. */ under?: string; /** The words to open the page at, when the heading stands there more than once. */ at?: string }
 
 /** How rows of one table / collection / list become documents. Text in {braces} is a column name. */
 export interface Mapping {
@@ -137,6 +137,8 @@ export function toChunks(docs: Doc[]): Chunk[] {
   const chunks: Chunk[] = [];
   const seen = new Set<string>();
   docs.forEach((d, doc) => {
+    const times = new Map<string, number>();
+    for (const s of d.sections) if (s.under) times.set(s.heading, (times.get(s.heading) ?? 0) + 1);
     for (const s of d.sections) {
       let part = "";
       const push = () => {
@@ -144,11 +146,11 @@ export function toChunks(docs: Doc[]): Chunk[] {
         part = "";
         // The same block repeated across pages (banners, shared footers) or loaded twice is kept once.
         // Two products with the same size table each keep their own.
-        const key = `${d.kind === "page" ? "" : d.title}\n${s.heading || d.title}\n${text}`.toLowerCase();
+        const key = `${d.kind === "page" ? "" : d.title}\n${s.under ?? ""}\n${s.heading || d.title}\n${text}`.toLowerCase();
         if (!text || seen.has(key)) return;
         seen.add(key);
         const url = s.anchor ? `${d.url.split("#")[0]}#${encodeURIComponent(s.anchor)}` : d.url;
-        chunks.push({ id: chunks.length, doc, title: d.title, heading: s.heading === d.title ? "" : s.heading, url, text });
+        chunks.push({ id: chunks.length, doc, title: d.title, heading: s.heading === d.title ? "" : s.heading, url, text, ...(s.under && s.under !== d.title && { under: s.under, ...(times.get(s.heading)! > 1 && { at: s.under }) }) });
       };
       for (const line of s.text.split("\n")) {
         if (holdsSecret(line)) continue;

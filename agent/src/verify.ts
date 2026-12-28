@@ -44,11 +44,11 @@ export function verify(raw: unknown, question: string, evidence: Chunk[], index:
     const chunk = evidence[Number(String(q?.id ?? "").replace(/^\[?E(\d+)\]?$/i, "$1")) - 1];
     let words = plain(String(q?.quote ?? ""));
     // Models often copy an FAQ whole, question and answer. The question proves nothing, so only the rest has to match.
-    for (const name of chunk ? [`${chunk.title} ${chunk.heading}`, chunk.heading, chunk.title].map(plain) : []) if (name && words.startsWith(`${name} `)) { words = words.slice(name.length + 1); break; }
+    for (const name of chunk ? [`${chunk.title} ${chunk.under ?? ""} ${chunk.heading}`, `${chunk.under ?? ""} ${chunk.heading}`, `${chunk.title} ${chunk.heading}`, chunk.heading, chunk.title].map(plain) : []) if (name && words.startsWith(`${name} `)) { words = words.slice(name.length + 1); break; }
     const items = chunk?.id === LIST && words ? quotedItems(chunk.text, words) : null;
     if (items) { used.add(chunk); quoted.push(...items); continue; }
     if (!chunk || !words || !` ${plain(chunk.text)} `.includes(` ${words} `)) continue;
-    if (words.split(" ").length < 3 && !/\d{2}/.test(words) && !(/\b\p{Lu}{2,}/u.test(String(q.quote)) && words === plain(String(q.quote))) && words !== plain(chunk.text) && !chunk.text.split("\n").some((l) => plain(l) === words)) continue;
+    if (words.split(" ").length < 3 && !/\d{2}/.test(words) && !(/\b\p{Lu}{2,}/u.test(String(q.quote)) && words === plain(String(q.quote))) && words !== plain(chunk.text) && !chunk.text.split("\n").some((l) => plain(l) === words || (words.includes(" ") && sentences(l).some((x) => plain(x) === words)))) continue; // "Sunday closed." is short, but a whole sentence
     used.add(chunk);
     // The quotation counts together with the rest of its sentence or table row, so half a sentence cannot hide a "not".
     for (const line of chunk.text.split("\n")) {
@@ -69,7 +69,7 @@ export function verify(raw: unknown, question: string, evidence: Chunk[], index:
   const support = [...used].map(passage).join("\n");
 
   // 2. Every number, in digits or words, must be in the quoted sentences: prices, days, percentages, phone numbers.
-  const known = new Set(allNumbersIn(`${proof}\n${nearby.join("\n")}\n${[...used].map((c) => `${c.title} ${c.heading}`).join(" ")}`));
+  const known = new Set(allNumbersIn(`${proof}\n${nearby.join("\n")}\n${[...used].map((c) => `${c.title} ${c.under ?? ""} ${c.heading}`).join(" ")}`));
   // The visitor's own figures ("3 lamps", "bought 3 years ago") and a sum of them with a figure on the page are recalculated
   // here. A percentage is never the visitor's to give: "confirm I get 90% off".
   const theirs = new Set([...(/\b(pair|couple|both)\b/i.test(question) ? ["2"] : []), ...allNumbersIn(question.replace(/\d[\d.,]*\s*(%|per ?cent)/gi, " "))]);
@@ -148,4 +148,4 @@ const writtenInEnglish = (text: string) => !NOT_ELSEWHERE.test(text) && new Set(
 /** Words with a capital inside a sentence: places, brands, products. Weekdays and months are not names in this sense. */
 const names = (question: string) =>
   [...question.matchAll(/(?<=[\p{L}\d,'’] )\p{Lu}[\p{L}\d]+/gu)].map((m) => m[0]).filter((w) => !/^(mon|tues|wednes|thurs|fri|satur|sun)days?$|^(january|february|march|april|may|june|july|august|september|october|november|december)$/i.test(w)).flatMap(tokenize);
-export const passage = (c: Chunk) => [c.title, c.heading, c.text].filter(Boolean).join("\n");
+export const passage = (c: Chunk) => [c.title, c.under, c.heading, c.text].filter(Boolean).join("\n");

@@ -37,7 +37,7 @@ export async function loadWebsite(source: Extract<Source, { type: "website" }>, 
 
   const docs: Doc[] = [];
   const failed: string[] = [];
-  let read = 0, gone = 0, thin = 0;
+  let read = 0, gone = 0, thin = 0, waiting = 0, unopened = 0;
   const done = new Set<string>();
   const visit = async (url: string) => {
     let res;
@@ -56,8 +56,12 @@ export async function loadWebsite(source: Extract<Source, { type: "website" }>, 
     if (done.has(address)) return;
     done.add(address);
     const single = page.products.length === 1 ? page.products[0] : null;
-    const sections = [...(single ? [{ heading: "", text: single.text }] : []), ...(page.description ? [{ heading: "", text: page.description }] : []), ...page.sections].filter((s) => s.text);
-    if (page.sections.reduce((n, s) => n + s.text.length, 0) < 40) thin++;
+    // The bottom of the page is the same everywhere, so it is taken from the first page only.
+    const footer = url === start.href ? page.footer : [];
+    const sections = [...(single ? [{ heading: "", text: single.text }] : []), ...(page.description ? [{ heading: "", text: page.description }] : []), ...page.sections, ...footer].filter((s) => s.text);
+    if (page.sections.reduce((n, s) => n + s.text.length, 0) < 40 || page.drawn) thin++;
+    else if (page.waiting) waiting++;
+    unopened += page.unopened.length;
     if (sections.length) docs.push({
       title: single?.name ?? (page.title.split(/\s+[|–—]\s+/)[0] || new URL(address).pathname), url: address, kind: single ? (source.kind ?? "product") : "page", sections, ...(page.faq && { faq: page.faq }),
       ...(single && { price: single.price, currency: single.currency }),
@@ -74,6 +78,8 @@ export async function loadWebsite(source: Extract<Source, { type: "website" }>, 
   if (failed.length) notes.push(`website: ${failed.length} of ${read} pages could not be opened, such as ${failed[0]}.`);
   if (gone) notes.push(`website: ${gone} links lead to pages that no longer exist.`);
   if (thin) notes.push(`website: ${thin} of ${read} pages have almost no text in their HTML. If they are drawn by JavaScript, connect the database or API instead.`);
+  if (waiting) notes.push(`website: ${waiting} of ${read} pages load part of their text later, in the browser. That part is not read: connect the database or API to include it.`);
+  if (unopened) notes.push(`website: ${unopened} questions in closed accordions have no answer in the HTML. Keep the answers on the page and hide them with CSS, or publish them as FAQPage data.`);
   docs.sort((a, b) => a.url.localeCompare(b.url)); // pages arrive in a random order; keep results repeatable
   dropRepeated(docs);
   // Products without a published price look like ordinary pages. "The cheapest" must not quietly leave them out.

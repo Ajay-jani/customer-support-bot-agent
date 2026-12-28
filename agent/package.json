@@ -19,6 +19,8 @@
     "test:sites": "node --env-file-if-exists=.env tests/other-sites.ts",
     "test:new-site": "node --env-file-if-exists=.env tests/new-site.ts",
     "test:browser": "node tests/browser.ts",
+    "test:js": "node tests/js-sites.ts",
+    "test:layouts": "node --env-file-if-exists=.env tests/layouts.ts",
     "typecheck": "tsc"
   },
   "dependencies": {

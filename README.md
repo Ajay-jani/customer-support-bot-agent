@@ -80,6 +80,8 @@ On an ordinary site a link in the chat loads the next page, and the chat opens t
 addEventListener("support-agent:navigate", (e) => { e.preventDefault(); router.push(e.detail.url); });
 ```
 
+The address starts with `/` and is complete. If your router adds a base path itself, take that part off first. Sites with addresses such as `#/pricing` need no listener.
+
 ## How an answer is made
 
 1. Tricks, greetings and "talk to a person" are handled by code. So are questions about the site itself ("how does this site work?", "what do you sell?"): code describes the site from its own content. A request for a page ("give me the FAQ link") is looked up by the page's name and address, so a link is never invented, and one of the site's own questions gets the owner's own answer.
@@ -173,6 +175,8 @@ Run these in `agent/`:
 | `npm test` | Checks on AI replies, attacks, limits, messy data, 20,000 documents, and every defect found in review |
 | `npm run eval -- examples/lampwright-sqlite.json eval/lampwright.json` | The 20-question test with live AI, paced to stay inside the free limits. Add `--no-ai` to test without a key |
 | `npm run test:browser` | Phone, keyboard, size, links, limits and lost connection, in Chrome. Ports 3300, 4100, 4150, 5100 and 5300 must be free |
+| `npm run test:js` | The chat in Chrome on sites that change pages with JavaScript: links without reloading, `#/page` addresses, replaced pages, and every way to load the script. Ports 4400 and 5400 must be free |
+| `npm run test:layouts` | Questions about 17 small websites that are built in different ways: cards, tables, tabs, branches, pictures with offers, bold text instead of headings, details only in the footer. Add `-- --ai` to ask the real AI, about 20 free calls |
 | `npm run test:setup` | The setup page in Chrome, from an empty agent to a chat on a website. Ports 4100 and 5100 must be free |
 | `npm run test:sites` | Three other businesses, each with its own database, structure and kind of website: a clinic (PostgreSQL), a software company (MongoDB) and a restaurant (MySQL). Add `-- --keep` to try them yourself on ports 6101 to 6103. Needs Docker |
 | `npm run test:databases` | The same 20 questions on real PostgreSQL, pgvector, MySQL, MariaDB, MongoDB, Qdrant, Chroma, Weaviate, Pinecone (its local version), a REST API and WordPress. Needs Docker |
@@ -183,6 +187,6 @@ Run these in `agent/`:
 - Without AI, a quoted passage can sometimes be about something close but different. Quotes are labelled as quotes.
 - The checks prove the AI quoted a real passage and used real numbers. They cannot prove it understood the passage. For questions in languages other than English, the check on wording is skipped; the others still apply.
 - Anything visible on your pages, such as customer reviews, can be quoted. Use `exclude` for sections you don't want read.
-- Pages drawn only by JavaScript cannot be crawled. The setup page says so; connect the database instead.
+- Pages drawn only by JavaScript cannot be crawled. The setup page says so, also when only part of a page loads later or an accordion adds its answer after a click. Connect the database instead.
 - Automatic setup reads up to 500 pages. Read the filled-in details once before going live: a colour or name can be guessed wrong.
 - SQL Server, Oracle and Firebase have no connector of their own. Use a REST API with `json`.

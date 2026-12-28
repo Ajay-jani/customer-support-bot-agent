@@ -52,7 +52,7 @@ export class Vectors {
   async index(chunks: Chunk[]): Promise<void> {
     this.wanted = chunks;
     const matrix = new Float32Array(chunks.length * SIZE);
-    const text = (c: Chunk) => [c.title, c.heading, c.text].filter(Boolean).join(". ");
+    const text = (c: Chunk) => [c.title, c.under, c.heading, c.text].filter(Boolean).join(". ");
     const hashes = chunks.map((c) => createHash("sha256").update(`${MODEL}\n${text(c)}`).digest("base64url"));
     const find = this.db.prepare("SELECT vector FROM vectors WHERE hash = ?"), save = this.db.prepare("INSERT OR REPLACE INTO vectors VALUES (?, ?)");
     const missing: number[] = [];

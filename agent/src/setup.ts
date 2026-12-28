@@ -128,7 +128,11 @@ export class Setup {
     if (onlyHome) notes.push("No email address or phone number was found on your website. Add one below, so that visitors can reach a person.");
     if (state?.error) notes.push("The last reading did not work, so the chat uses the previous copy.");
     const thin = state?.loaded?.notes.find((n) => /almost no text/.test(n));
-    if (thin) notes.push(`${thin.match(/\d+ of \d+/)?.[0] ?? "Some"} pages have almost no text that can be read, so the chat cannot answer from them.`);
+    if (thin) notes.push(`${thin.match(/\d+ of \d+/)?.[0] ?? "Some"} pages have little or no text that can be read, probably because JavaScript draws them. The chat cannot answer from what is missing.`);
+    const later = state?.loaded?.notes.find((n) => /part of their text later/.test(n));
+    if (later) notes.push(`${later.match(/\d+ of \d+/)?.[0] ?? "Some"} pages load part of their text later. The chat does not know that part.`);
+    const unopened = state?.loaded?.notes.find((n) => /closed accordions/.test(n));
+    if (unopened) notes.push(`${unopened.match(/\d+/)?.[0]} questions on your website show their answer only after a click, so the chat cannot read those answers.`);
     if (state?.loaded?.notes.some((n) => /stopped at/.test(n))) notes.push("Your website is large. The first 500 pages were read.");
     if (state?.loaded?.notes.some((n) => /not compared/.test(n))) notes.push("Some product pages don't publish their price in a form that can be read, so the chat won't say which product is the cheapest.");
     const lost = state?.loaded?.notes.find((n) => /could not be opened/.test(n))?.match(/\d+/)?.[0];

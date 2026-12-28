@@ -8,6 +8,7 @@ import { get, getJson } from "./connectors/http.ts";
 import type { Loaded } from "./connectors/index.ts";
 import { loadWebsite } from "./connectors/website.ts";
 import { loadWordPress } from "./connectors/wordpress.ts";
+import { parsePage } from "./html.ts";
 import { Knowledge } from "./knowledge.ts";
 
 /** A problem the site owner can understand and act on. */
@@ -16,6 +17,7 @@ export class SetupError extends Error {}
 export type Platform = "wordpress" | "shopify" | "webflow" | "wix" | "squarespace" | "nextjs" | "other";
 export interface Discovered { id: string; raw: Record<string, any>; loaded: Loaded }
 
+const DRAWN = "Your website opened, but there is almost no text to read on it. Its pages are probably drawn by JavaScript. The chat can still work, but your developer needs to connect its database: see the README.";
 const MAX_PAGES = 500;
 /** A whole website is heavier to read than a database table, so it is read four times a day and whenever the owner asks. */
 const REFRESH_MINUTES = 360;
@@ -45,10 +47,10 @@ export function toAddress(typed: string): string {
 export async function discover(typed: string, onProgress: (pages: number) => void = () => {}): Promise<Discovered> {
   const home = await openHome(toAddress(typed), !/^https?:/i.test(typed.trim()));
   const origin = new URL(home.url).origin, facts = readHome(home.body, home.url);
-  const { source, loaded } = await bestSource(home.url, origin, onProgress);
+  const { source, loaded } = await bestSource(home, origin, onProgress);
   nameProducts(source, loaded);
   const text = loaded.docs.reduce((n, d) => n + d.sections.reduce((m, s) => m + s.text.length, 0), 0);
-  if (text < 300) throw new SetupError("Your website opened, but there is almost no text to read on it. Its pages are probably drawn by JavaScript. The chat can still work, but your developer needs to connect its database: see the README.");
+  if (text < 300) throw new SetupError(DRAWN);
 
   const contact = await findContact(facts, origin);
   const siteName = plain(facts.siteName || nameFromTitle(facts.title, origin)).slice(0, 60);
@@ -108,8 +110,8 @@ async function openHome(address: string, guessed: boolean) {
 
 /** WordPress offers its content directly, with exact prices. But themes and page builders often keep text elsewhere, so it is
  *  used only when it holds about as much as the pages that visitors really see. */
-async function bestSource(start: string, origin: string, onProgress: (pages: number) => void) {
-  const site: Extract<Source, { type: "website" }> = { type: "website", start, maxPages: MAX_PAGES };
+async function bestSource(home: { url: string; body: string }, origin: string, onProgress: (pages: number) => void) {
+  const site: Extract<Source, { type: "website" }> = { type: "website", start: home.url, maxPages: MAX_PAGES };
   const wordpress = async () => {
     const names: unknown = await getJson(`${origin}/wp-json/`).catch(() => getJson(`${origin}/?rest_route=/`)).then((r) => r.data?.namespaces, () => null);
     if (!Array.isArray(names) || !names.includes("wp/v2")) return null;
@@ -119,6 +121,7 @@ async function bestSource(start: string, origin: string, onProgress: (pages: num
   const [api, pages] = await Promise.allSettled([wordpress(), loadWebsite(site, onProgress)]);
   const a = api.status === "fulfilled" && api.value?.loaded.docs.length ? api.value : null;
   const b = pages.status === "fulfilled" ? { source: site, loaded: pages.value } : null;
+  if (!a && !b && parsePage(home.body).drawn) throw new SetupError(DRAWN);
   if (!a && !b) throw new SetupError("Your home page opened, but no page could be read. The website may tell robots to stay away (robots.txt or \"noindex\"), or need a login.");
   if (a && (!b || distinctText(a.loaded) >= 0.8 * distinctText(b.loaded))) return a;
   return b!;

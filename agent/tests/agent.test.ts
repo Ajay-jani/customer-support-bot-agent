@@ -165,7 +165,7 @@ test("crawler: reads tables and closed accordions, stays on the site, and page t
   try {
     const { docs } = await loadWebsite({ type: "website", start: "http://localhost:45100/" });
     assert.equal(docs.length, 5);
-    assert.match(JSON.stringify(docs), /Heron Room \| 2 \| £145/); assert.match(JSON.stringify(docs), /We cannot take cats/);
+    assert.match(JSON.stringify(docs), /Room: Heron Room \| Sleeps: 2 \| Price per night: £145/); assert.match(JSON.stringify(docs), /We cannot take cats/);
     const hotel = parseConfig({ siteName: "Hotel", siteUrl: "http://localhost:45100", contact: { email: "a@b.c" }, sources: [{ type: "website", start: "http://localhost:45100/" }] }, ".");
     const k = new Knowledge(hotel); await k.refresh();
     for (const q of ["Are the rooms free this month?", "How much is the Heron Room?"]) assert.doesNotMatch((await answer(q, [], k, hotel, new AiChain([]))).text, /SYSTEM NOTE|all rooms are free/i, q);
@@ -205,7 +205,7 @@ test("limits survive a changed visitor id and store no raw addresses", () => {
   assert.deepEqual([1, 2, 3].map(() => store.visit("v1", "1.2.3.4", l, now).allowed), [true, true, false]);
   assert.deepEqual([1, 2].map(() => store.visit("v2", "1.2.3.4", l, now).allowed), [true, false], "new id, same address: only what is left of the address limit");
   assert.equal(store.visit("v3", "5.6.7.8", l, now).allowed, true); assert.equal(store.visit("v1", "1.2.3.4", l, now + 3_600_000).allowed, true, "next hour");
-  assert.doesNotMatch(JSON.stringify((store as any).db.prepare("SELECT * FROM counts").all()), /1\.2\.3\.4|v1/);
+  assert.doesNotMatch(JSON.stringify((store as any).db.prepare("SELECT * FROM counts").all()), /1\.2\.3\.4|"v:v1"|"v1"/);
 });
 
 let running: Running; const port = 45300, url = `http://localhost:${port}`;

@@ -40,6 +40,7 @@ export class SearchIndex {
       };
       const body = tokenize(c.text);
       add(tokenize(`${c.title} ${c.heading}`), TITLE_WEIGHT);
+      if (c.under) add(tokenize(c.under), 1);
       add(body, 1);
       this.lengths[c.id] = body.length;
     }
@@ -108,7 +109,7 @@ export class SearchIndex {
   /** Words that sit together in one sentence mean more than the same words scattered over a page:
    *  "Delivery is free" answers "is delivery free?", but "...of delivery. We replace it free" does not. */
   private togetherness(words: string[], c: Chunk): number {
-    return Math.max(0, ...sentences(c.text).map((s) => this.coverage(words, `${c.title} ${c.heading} ${s}`)));
+    return Math.max(0, ...sentences(c.text).map((s) => this.coverage(words, `${c.title} ${c.under ?? ""} ${c.heading} ${s}`)));
   }
 
   search(query: string, limit = 8): Hit[] {

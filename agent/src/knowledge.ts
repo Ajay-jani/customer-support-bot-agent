@@ -8,7 +8,7 @@ import { SearchIndex } from "./search.ts";
 import type { Vectors } from "./vectors.ts";
 
 /** Raise this when content is read differently, such as with a new rule for what is private: older copies are then read again. */
-const READER = 2;
+const READER = 4;
 
 interface SourceState { name: string; loaded?: Loaded; loadedAt?: number; error?: string }
 

@@ -45,7 +45,7 @@ const SYNONYMS: string[][] = [
   ["pet", "dog", "cat"],
   ["parking", "park", "car"],
   ["breakfast", "meal", "food"],
-  ["office", "located", "location", "headquarters"],
+  ["office", "located", "location", "headquarters", "address"],
 ];
 
 /** Light English stemming. It only has to be consistent, not produce real words. Other scripts pass through unchanged. */

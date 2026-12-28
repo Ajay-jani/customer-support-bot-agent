@@ -3,11 +3,14 @@
    Lives in a shadow root, so the site's styles and the chat's styles cannot affect each other. The host element itself is
    still part of the page, so its own styles need !important to win over rules such as "div { font-size: 9px }". */
 (() => {
-  const script = document.currentScript;
-  if (!script || window.__supportAgent) return;
+  if (window.__supportAgent) return;
+  // Loaded with import or type="module" there is no current script. The browser still knows which file this line is in.
+  const address = document.currentScript?.src || (new Error().stack || "").match(/https?:\/\/[^\s()@]+?\/widget\.js(?:\?[^\s():]*)?/)?.[0];
+  if (!address) return void console.warn("Support chat could not start: load it from the agent's own address, https://YOUR-AGENT/widget.js.");
+  const script = document.currentScript || [...document.scripts].find((s) => s.src === address) || { dataset: {} };
   window.__supportAgent = true;
   // The agent recognises the website by its address. "?site=" is only needed to show the chat somewhere else, as the setup page does.
-  const { origin: api, search } = new URL(script.src);
+  const { origin: api, search } = new URL(address);
   const query = search.includes("site=") ? search : "";
 
   const STYLE = `
@@ -127,10 +130,12 @@
   const calm = () => matchMedia("(prefers-reduced-motion:reduce)").matches;
   const small = () => matchMedia("(max-width:520px)").matches;
   const same = (s) => s.replace(/\s+/g, " ").trim().toLowerCase();
+  /** Some sites keep the page in the part after "#", such as "#/pricing" or "#!/pricing". Then that part is the page. */
+  const routeOf = (u) => (/^#!?\//.test(u.hash) ? u.hash.split(":~:")[0].replace(/^#!?/, "").replace(/\/$/, "") : "");
   /** The address, plus the words to jump to. Browsers scroll to the text after ":~:text=" by themselves; old ones ignore it. */
   function linkTo(s) {
     const u = new URL(s.url);
-    if (!s.at) return u.href;
+    if (!s.at || routeOf(u)) return u.href; // more text after "#/pricing" would make it another page
     let words = s.at.trim();
     while (words.length > 90 && words.includes(" ")) words = words.slice(0, words.lastIndexOf(" "));
     // An id on the whole page only leads to its top.
@@ -139,7 +144,7 @@
     return `${u.href.replace(/#$/, "")}#${place}:~:text=${encodeURIComponent(words).replace(/-/g, "%2D")}`;
   }
   /** Does this link lead to the page the visitor is already on? */
-  const isHere = (s) => { const u = new URL(s.url), path = (p) => p.replace(/\/$/, ""); return u.origin === location.origin && path(u.pathname) === path(location.pathname) && u.search === location.search; };
+  const isHere = (s) => { const u = new URL(s.url), path = (p) => p.replace(/\/$/, ""); return u.origin === location.origin && path(u.pathname) === path(location.pathname) && u.search === location.search && routeOf(u) === routeOf(location); };
   /** The same words on the page the visitor is looking at now. */
   function placeHere(s) {
     if (!s.at || !isHere(s)) return null;
@@ -160,6 +165,7 @@
     return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.179 ? "#101614" : "#fff";
   }
 
+  let remove = () => {};
   function mount(config) {
     let visitor = local.get("support-agent-visitor");
     if (!visitor) local.set("support-agent-visitor", (visitor = Array.from(crypto.getRandomValues(new Uint8Array(16)), (n) => n.toString(16).padStart(2, "0")).join("")));
@@ -202,7 +208,7 @@
 
     const save = () => session.set(`support-agent-chat${query}`, JSON.stringify(transcript.slice(-30)));
     const contactLinks = (c) => el("div", { className: "chips" },
-      c.url && safeLink(c.url) ? el("a", { className: "main", href: safeLink(c.url) }, "Contact a person") : null,
+      c.url && safeLink(c.url) ? follow(el("a", { className: "main", href: safeLink(c.url) }, "Contact a person"), { url: c.url }) : null,
       c.email ? el("a", { href: `mailto:${c.email}` }, c.email) : null,
       c.whatsapp ? el("a", { href: `https://wa.me/${c.whatsapp.replace(/\D/g, "")}`, target: "_blank", rel: "noopener" }, "WhatsApp") : null,
       c.phone ? el("a", { href: `tel:${c.phone.replace(/[^\d+]/g, "")}` }, c.phone) : null);
@@ -254,8 +260,9 @@
       watch.observe(document.body, { childList: true, subtree: true });
       setTimeout(() => watch.disconnect(), 5000);
     }
-    function sourceLink(s) {
-      const a = el("a", { href: linkTo(s) }, icon("M10 14 20 4M14 4h6v6M18 14v6H4V6h6"), s.title);
+    const sourceLink = (s) => follow(el("a", { href: linkTo(s) }, icon("M10 14 20 4M14 4h6v6M18 14v6H4V6h6"), s.title), s);
+    /** Opens a link to the site without reloading when that is possible, and goes to the words it is about. */
+    function follow(a, s) {
       a.onclick = (e) => {
         if (e.metaKey || e.ctrlKey || e.shiftKey || e.button) return;
         const place = placeHere(s);
@@ -269,12 +276,14 @@
               e.preventDefault();
               return void (s.at && arrive(s));
             }
+            // Only the part after "#" changes: the browser stays on this page, so the words are awaited here.
+            if (u.href.split("#")[0] === location.href.split("#")[0]) return void (s.at && arrive(s));
             if (s.at) session.set("support-agent-place", JSON.stringify({ url: s.url, at: s.at }));
             return;
           }
           // Already on this page: opening it again would only reload everything and throw the visitor to the top.
           e.preventDefault();
-          const part = new URL(s.url).hash.length > 1 && document.getElementById(decodeURIComponent(new URL(s.url).hash.slice(1)));
+          const part = new URL(s.url).hash.length > 1 && !routeOf(new URL(s.url)) && document.getElementById(decodeURIComponent(new URL(s.url).hash.slice(1)));
           const way = part ? part.getBoundingClientRect().top : -scrollY;
           if (part) part.scrollIntoView({ block: "start", behavior: glide(way) }); else scrollTo({ top: 0, behavior: glide(way) });
           return;
@@ -495,6 +504,23 @@
       toggle(true, false);
       if (left) log.scrollTop = Number(left);
     }
+    // Some sites replace the whole page body when a link opens (Turbo, Astro, htmx), and the chat with it. It comes straight back.
+    let reading = log.scrollTop, returns = [];
+    log.addEventListener("scroll", () => { if (host.isConnected) reading = log.scrollTop; });
+    const guard = new MutationObserver(() => {
+      if (host.isConnected || !document.body) return;
+      returns = [...returns.filter((t) => t > Date.now() - 1000), Date.now()];
+      if (returns.length > 5) return guard.disconnect(); // the site insists: do not fight it
+      // Such a site may also keep a lifeless copy of the chat in its saved page.
+      document.querySelectorAll("#support-agent").forEach((copy) => copy.remove());
+      const at = reading;
+      document.body.append(host);
+      log.scrollTop = at;
+      watchPage();
+    });
+    const watchPage = () => { guard.disconnect(); guard.observe(document.documentElement, { childList: true }); guard.observe(document.body, { childList: true }); };
+    watchPage();
+    remove = () => { guard.disconnect(); host.remove(); };
     addEventListener("pagehide", () => session.set("support-agent-scroll", panel.hidden ? "" : String(Math.round(log.scrollTop))));
   }
 
@@ -509,7 +535,7 @@
       .then((config) => { if (!query) session.set(KEPT, JSON.stringify(config)); if (!kept) mount(config); })
       .catch((e) => {
         // The website was removed from the agent: the chat goes too. A short loss of connection changes nothing.
-        if (kept && e.refused) { session.set(KEPT, ""); document.getElementById("support-agent")?.remove(); }
+        if (kept && e.refused) { session.set(KEPT, ""); remove(); }
         throw e;
       }).catch((e) => console.warn(`Support chat could not start (${e.message}). Check that the agent is running and that this website was added on its setup page.`));
   };
